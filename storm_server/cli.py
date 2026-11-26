@@ -5,6 +5,7 @@
   ./storm chat ["topic" | id]    round table (Co-STORM): new, or attach to an existing session
   ./storm article "topic" | id   one-shot article (STORM)
   ./storm list                   sessions and their status
+  ./storm publish ID | unpublish ID   share a session's visual version as a Cloudflare Pages link
   ./storm models                 model and search providers, and the models each one offers
   ./storm login | logout | auth-status
 """
@@ -417,6 +418,48 @@ def article(args):
         print(f"Markdown: {BASE}/api/sessions/{snap['id']}/report.md")
 
 
+def published_page(snap: dict) -> "dict | None":
+    return ((snap.get("article") or snap.get("report")) or {}).get("publication")
+
+
+def publish_session(args):
+    ensure_server()
+    snap = api("GET", f"/sessions/{args.session}")
+    page = published_page(snap)
+    setup = api("GET", "/publishing")
+    if not setup["configured"]:
+        sys.exit(setup["setup"])
+    verb = "Update" if page else "Publish"
+    print(f"{BOLD}{verb}: {snap['topic'][:100]}{RESET}")
+    print("The page is readable by anyone who has its link (it is not listed or indexed). It contains the title, every section")
+    print("and the original text of each, and the title and link of each source it cites. Never the prompts, searches or model calls.")
+    print(f"The question itself is {'SHOWN' if args.show_question else 'hidden (use --show-question to show it)'}.")
+    if not args.yes:
+        if not sys.stdin.isatty():
+            sys.exit("Not a terminal: pass --yes to publish.")
+        if input("Continue? [y/N] ").strip().lower() not in ("y", "yes"):
+            sys.exit("Not published.")
+    follower = Follower(snap)
+    end = run_job(follower, "POST", "/publish", json={"title": args.title, "showQuestion": args.show_question})
+    if end.get("status") in ("done", "idle"):
+        url = published_page(api("GET", f"/sessions/{args.session}"))["url"]
+        print(f"\nPublished: {url}")
+    else:
+        sys.exit(1)
+
+
+def unpublish_session(args):
+    ensure_server()
+    snap = api("GET", f"/sessions/{args.session}")
+    if not published_page(snap):
+        sys.exit("This session is not published.")
+    end = run_job(Follower(snap), "DELETE", "/publish")
+    if end.get("status") in ("done", "idle"):
+        print("Unpublished: the page and its earlier deployments are gone.")
+    else:
+        sys.exit(1)
+
+
 def list_sessions(_args):
     ensure_server()
     sessions = api("GET", "/sessions")
@@ -425,7 +468,8 @@ def list_sessions(_args):
     for s in sessions:
         kind = "round table" if s["mode"] == "costorm" else "article"
         detail = f"{s['turnCount']} turns" if s["mode"] == "costorm" else ("done" if s["hasReport"] else "")
-        print(f"{s['id']:<60} {kind:<12} {s['status']:<12} {DIM}{detail}{RESET}")
+        shared = f"  {CYAN}published{RESET}" if s.get("published") else ""
+        print(f"{s['id']:<60} {kind:<12} {s['status']:<12} {DIM}{detail}{RESET}{shared}")
 
 
 def list_models(args):
@@ -604,6 +648,15 @@ def main(argv=None):
         p.set_defaults(func=func)
 
     sub.add_parser("list", help="sessions and their status").set_defaults(func=list_sessions)
+    p = sub.add_parser("publish", help="publish a session's visual version as a page on Cloudflare Pages")
+    p.add_argument("session", help="the session id (see ./storm list)")
+    p.add_argument("--title", help="the page's title (default: from the topic)")
+    p.add_argument("--show-question", action="store_true", help="show the question the article answers on the page")
+    p.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    p.set_defaults(func=publish_session)
+    p = sub.add_parser("unpublish", help="take a published page down")
+    p.add_argument("session")
+    p.set_defaults(func=unpublish_session)
     p = sub.add_parser("models", help="model providers and their models")
     p.add_argument("--refresh", action="store_true", help="ask the providers again instead of the cached list")
     p.set_defaults(func=list_models)

@@ -203,6 +203,9 @@ class CoStormSession(Session):
                 raise Invalid("Write a report first.")
             return document.id, document.markdown, read.round_table_sources(db, self.id)
 
+    def _document_inputs(self):
+        return self._report_inputs()
+
     def start_visual(self) -> dict:
         """The visual version of the latest report."""
         inputs = self._report_inputs()

@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <meta name="description" content="__DESCRIPTION__">
@@ -249,6 +251,7 @@ const DATA = JSON.parse(document.getElementById("data").textContent);
 const SRC = DATA.sources;
 const LABEL = { lead: "Summary", flowchart: "Flowchart", tree: "Tree", concept_map: "Concept map", comparison: "Comparison", evidence: "Evidence", bullets: "Bullets", hub: "Hub", callout: "Callout", text: "Text" };
 const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const safeUrl = (url) => (/^https?:\/\//i.test(url) ? url : "");
 const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
 const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -358,7 +361,8 @@ DATA.sections.forEach((s, i) => { s.index = i; });
 document.getElementById("title").textContent = DATA.title;
 const lead = DATA.sections.flatMap((s) => s.blocks).find((b) => b.format === "lead");
 document.getElementById("deck").textContent = DATA.deck || (lead ? lead.data.answer : "");
-document.getElementById("asked").textContent = DATA.topic;
+if (DATA.topic) document.getElementById("asked").textContent = DATA.topic;
+else document.querySelector("details.asked").remove();
 document.getElementById("meta").innerHTML = [`Published ${esc(DATA.published)}`, `${DATA.sections.length} sections`, `${Object.keys(SRC).length} sources`, `Drawn with ${esc(DATA.model)}`].map((t) => `<span>${t}</span>`).join("");
 
 let maps = 0;
@@ -378,7 +382,7 @@ document.getElementById("view-text").innerHTML = DATA.sections.map((s) =>
   `<h2 id="t${s.index}" data-sec="${s.index}">${esc(s.title)}</h2>${s.blocks.map((b, bi) => `${b.subsection === "Introduction" ? "" : `<h3 id="t${s.index}-b${bi}">${esc(b.subsection)}</h3>`}${markdown(b.original)}`).join("")}`).join("");
 
 document.getElementById("refs").innerHTML = Object.keys(SRC).map(Number).sort((a, b) => a - b).map((n) =>
-  `<li id="ref-${n}"><span class="num">${n}</span><span><a href="${esc(SRC[n].url)}" target="_blank" rel="noopener noreferrer">${esc(SRC[n].title)}</a><span class="host">${esc(host(SRC[n].url))}</span></span></li>`).join("");
+  `<li id="ref-${n}"><span class="num">${n}</span><span>${safeUrl(SRC[n].url) ? `<a href="${esc(safeUrl(SRC[n].url))}" target="_blank" rel="noopener noreferrer">${esc(SRC[n].title)}</a>` : esc(SRC[n].title)}<span class="host">${esc(host(SRC[n].url))}</span></span></li>`).join("");
 document.getElementById("foot").innerHTML = `<p>Researched with STORM (Stanford OVAL's open-source writing system) on Claude, then redrawn as visuals by ${esc(DATA.model)}. Every claim carries the number of the source it came from.</p><p>Numbers marked "found in source" appear in the text of the page they cite; "not confirmed" means they are in the article but not in the text that was kept of that page. Visuals were drawn by a language model: check anything important against the references.</p>`;
 
 // outline: sections open to their parts, every part links to its place in the version being read

@@ -10,6 +10,7 @@ from typing import Optional
 from sqlalchemy import delete, select
 
 from . import providers, search
+from .publish import Publisher
 from .core import Settings, slugify
 from .costorm_session import CoStormSession
 from .events import EventBus
@@ -42,6 +43,7 @@ class SessionManager:
         self.loop = loop
         self.database = database or Database(settings.db_path)
         self.sessions: dict[str, Session] = {}
+        self.publisher = Publisher(self.database)
         self.bus = EventBus(loop)
         if max_parallel is None:
             env = os.getenv("STORM_MAX_PARALLEL_SESSIONS")
@@ -161,6 +163,8 @@ class SessionManager:
         session = self.get(sid)
         if session.job is not None:
             raise Busy(session.job)
+        if self.publisher.any_for(sid):
+            raise Invalid("This session is published. Unpublish it first, or its page stays on the internet.")
         with self.database.write() as db:
             # Every row a session owns cascades from it in the schema.
             db.execute(delete(ResearchSession).where(ResearchSession.id == sid))

@@ -181,4 +181,7 @@ def test_migrating_keeps_the_rows_of_tables_that_cascade_from_a_rebuilt_table(tm
     assert new.execute("select count(*) from document").fetchone()[0] == 1
     assert new.execute("select count(*) from job").fetchone()[0] == 1
     assert new.execute("select output_style from session").fetchone()[0] == "article"
-    assert (tmp_path / "old.db.bak-0001-before-0002").exists()
+    from alembic.script import ScriptDirectory
+
+    head = ScriptDirectory.from_config(alembic_config(f"sqlite:///{path}")).get_current_head()
+    assert (tmp_path / f"old.db.bak-0001-before-{head}").exists()

@@ -20,6 +20,7 @@ from .models import (
     MindMapEvidence,
     MindMapNode,
     Model,
+    Publication,
     Participant,
     ResearchSession,
     Thread,
@@ -110,6 +111,10 @@ def summary(db: Db, row: ResearchSession, live: Optional[dict] = None) -> dict:
         "turnCount": turn_count(db, row.id),
         "hasReport": has_report,
         "outputStyle": row.output_style,
+        "published": db.scalar(
+            select(Publication.id).join(Document, Document.id == Publication.document_id).where(Document.session_id == row.id).limit(1)
+        )
+        is not None,
         "job": dict(live["job"]) if live and live.get("job") else None,
     }
 
@@ -241,6 +246,23 @@ def visual(db: Db, document_id: int) -> Optional[dict]:
     }
 
 
+def publication(db: Db, document_id: int) -> Optional[dict]:
+    """Where a document's visual version is published, if it is."""
+    row = db.scalar(select(Publication).where(Publication.document_id == document_id))
+    if row is None:
+        return None
+    drawn = db.scalar(select(Visual.created_at).where(Visual.document_id == document_id))
+    return {
+        "url": row.url,
+        "title": row.title,
+        "showQuestion": row.show_question,
+        "published": row.published_at,
+        "updated": row.updated_at,
+        # The visual version has been drawn again since the page was published.
+        "outdated": drawn is not None and drawn != row.visual_created,
+    }
+
+
 def article_document(db: Db, session_id: str) -> Optional[Document]:
     return _document(db, session_id, "article", "final")
 
@@ -266,6 +288,7 @@ def report(db: Db, session_id: str) -> Optional[dict]:
         "created": latest.created_at,
         "history": [{"atTurn": d.at_turn, "created": d.created_at} for d in written],
         "visual": visual(db, latest.id),
+        "publication": publication(db, latest.id),
     }
 
 
@@ -342,6 +365,7 @@ def article(db: Db, session_id: str) -> Optional[dict]:
         "sources": sources,
         "polished": document.stage == "final",
         "visual": visual(db, document.id) if document.stage == "final" else None,
+        "publication": publication(db, document.id) if document.stage == "final" else None,
     }
 
 

@@ -13,6 +13,7 @@ from typing import Callable, Optional
 from sqlalchemy import select
 
 from . import providers, visual
+from . import publish as sharing
 from .anthropic_lm import AnthropicSubscriptionError
 from .anthropic_oauth import OAuthError
 from .core import CredentialError
@@ -42,6 +43,8 @@ class Stopped(Exception):
 
 class Session:
     mode: str = ""
+    #: The status a session settles in when a job that does not change it has finished.
+    settled: str = "idle"
 
     def __init__(self, manager, sid: str):
         self.manager = manager
@@ -130,6 +133,71 @@ class Session:
         """Make (or redo) the visual version of the finished document."""
         raise NotImplementedError
 
+    # -- publishing -------------------------------------------------------
+
+    def _document_inputs(self):
+        """(document id, markdown, sources) of the finished article or latest report."""
+        raise NotImplementedError
+
+    def _drawn(self, document_id: int) -> dict:
+        with self.database.read() as db:
+            drawn = read.visual(db, document_id)
+        if drawn is None:
+            raise Invalid("Make the visual version first: it is what gets published.")
+        return drawn
+
+    def publish_preview(self, title: Optional[str], show_question: bool) -> str:
+        """The page exactly as it would be published."""
+        document_id, _, sources = self._document_inputs()
+        drawn = self._drawn(document_id)
+        title = (title or "").strip() or sharing.suggest_title(self.topic, drawn["sections"][0]["gist"] if drawn["sections"] else "")
+        return sharing.render_page(title=title, topic=self.topic, show_question=show_question, visual=drawn, sources=sources)
+
+    def start_publishing(self, title: Optional[str], show_question: bool) -> dict:
+        document_id, _, _ = self._document_inputs()
+        self._drawn(document_id)
+        if not sharing.status()["configured"]:
+            raise Invalid(sharing.SETUP)
+
+        def work():
+            _, _, sources = self._document_inputs()
+            drawn = self._drawn(document_id)
+            chosen = (title or "").strip() or sharing.suggest_title(self.topic, drawn["sections"][0]["gist"] if drawn["sections"] else "")
+            result = self.manager.publisher.publish(
+                document_id=document_id,
+                title=chosen,
+                topic=self.topic,
+                show_question=show_question,
+                visual=drawn,
+                sources=sources,
+                progress=lambda text: self.progress("publish", text),
+            )
+            self._announce_publication(document_id)
+            if result["warnings"]:
+                self.warn("Published, but old deployments could not be deleted: " + "; ".join(result["warnings"]))
+            return self.settled
+
+        return self.start("publish", work)
+
+    def start_unpublishing(self) -> dict:
+        document_id, _, _ = self._document_inputs()
+        if self.manager.publisher.publication(document_id) is None:
+            raise Invalid("This is not published.")
+        if not sharing.status()["configured"]:
+            raise Invalid(sharing.SETUP)
+
+        def work():
+            self.manager.publisher.unpublish(document_id, progress=lambda text: self.progress("publish", text))
+            self._announce_publication(document_id)
+            return self.settled
+
+        return self.start("unpublish", work)
+
+    def _announce_publication(self, document_id: int):
+        with self.database.read() as db:
+            self.publish("publication", read.publication(db, document_id))
+        self.manager.announce(self.summary())
+
     # -- events -----------------------------------------------------------
 
     def publish(self, type: str, data):
@@ -204,7 +272,7 @@ class Session:
             outcome, error = "limited", f"Claude plan limit reached: {e}"
         except (OAuthError, CredentialError) as e:
             outcome, error = "auth_error", str(e)
-        except SearchUnavailable as e:
+        except (SearchUnavailable, sharing.PublishError) as e:
             outcome, error = "error", str(e)
         except Exception as e:  # noqa: BLE001 - reported to the user, the session stays usable
             log.exception("Job %s on %s failed", job_id, self.id)

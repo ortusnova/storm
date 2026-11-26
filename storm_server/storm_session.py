@@ -74,6 +74,7 @@ class StageEvents(BaseCallbackHandler):
 
 class StormSession(Session):
     mode = "storm"
+    settled = "done"
 
     def __init__(self, manager, sid):
         super().__init__(manager, sid)
@@ -237,6 +238,9 @@ class StormSession(Session):
             if document is None:
                 raise Invalid("The article is not finished yet.")
             return document.id, document.markdown, read.article(db, self.id)["sources"]
+
+    def _document_inputs(self):
+        return self._article_inputs()
 
     def _make_visual(self):
         self.make_visual(*self._article_inputs())

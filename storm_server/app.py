@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import providers, search
+from . import providers, publish, search
 from .core import Settings
 from .events import sse_encode
 from .manager import NotFound, SessionManager
@@ -30,6 +30,11 @@ class NewSession(BaseModel):
     mode: str = "costorm"
     topic: str
     options: dict = Field(default_factory=dict)
+
+
+class Publish(BaseModel):
+    title: Optional[str] = None
+    showQuestion: bool = False
 
 
 class Message(BaseModel):
@@ -187,6 +192,23 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
     @app.post("/api/sessions/{sid}/visual", status_code=202)
     async def visual(request: Request, sid: str):
         return session_of(request, sid).start_visual()
+
+    @app.get("/api/publishing")
+    async def publishing():
+        return publish.status()
+
+    @app.get("/api/sessions/{sid}/publish-preview", response_class=HTMLResponse)
+    async def publish_preview(request: Request, sid: str, title: Optional[str] = None, showQuestion: bool = False):
+        html = await asyncio.to_thread(session_of(request, sid).publish_preview, title, showQuestion)
+        return HTMLResponse(html)
+
+    @app.post("/api/sessions/{sid}/publish", status_code=202)
+    async def publish_session(request: Request, sid: str, body: Publish):
+        return session_of(request, sid).start_publishing(body.title, body.showQuestion)
+
+    @app.delete("/api/sessions/{sid}/publish", status_code=202)
+    async def unpublish_session(request: Request, sid: str):
+        return session_of(request, sid).start_unpublishing()
 
     @app.post("/api/sessions/{sid}/resume", status_code=202)
     async def resume(request: Request, sid: str):

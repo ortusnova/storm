@@ -376,6 +376,7 @@ class Document(Base):
     session: Mapped["ResearchSession"] = relationship(back_populates="documents")
     citations: Mapped[List["DocumentCitation"]] = relationship(cascade=CASCADE, order_by="DocumentCitation.number")
     visual: Mapped[Optional["Visual"]] = relationship(back_populates="document", cascade=CASCADE, uselist=False)
+    publication: Mapped[Optional["Publication"]] = relationship(back_populates="document", cascade=CASCADE, uselist=False)
 
 
 class DocumentCitation(Base):
@@ -451,3 +452,31 @@ class VisualBlock(Base):
     data: Mapped[dict] = mapped_column(JSON)
     #: The subsection as written, so the visual can be checked against it.
     original: Mapped[str] = mapped_column(Text, default="")
+
+
+# --------------------------------------------------------------------------- sharing
+
+
+class Publication(Base):
+    """A document's visual version published as a page on Cloudflare Pages.
+
+    The page is kept here as it was published: every deployment replaces the whole site, so
+    each deploy is made from all of these.
+    """
+
+    __tablename__ = "publication"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("document.id", ondelete="CASCADE"), unique=True)
+    #: The unguessable path component: the page is at /r/<slug>/.
+    slug: Mapped[str] = mapped_column(String(40), unique=True)
+    url: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    show_question: Mapped[bool] = mapped_column(default=False)
+    html: Mapped[str] = mapped_column(Text)
+    #: When the visual version that was published was made, to tell if it has been redrawn since.
+    visual_created: Mapped[str] = mapped_column(String(32))
+    published_at: Mapped[str] = mapped_column(String(32), default=now)
+    updated_at: Mapped[str] = mapped_column(String(32), default=now)
+
+    document: Mapped[Document] = relationship(back_populates="publication")
