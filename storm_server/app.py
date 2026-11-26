@@ -22,7 +22,7 @@ UI_NOT_BUILT = """<!doctype html><title>STORM</title>
 <h1>The web UI is not built yet</h1>
 <p>The server is running, but there is no UI to show. Build it once:</p>
 <pre>cd web &amp;&amp; pnpm install &amp;&amp; pnpm build</pre>
-<p>then reload this page. The terminal client (<code>./storm chat</code>) works without it.</p>
+<p>then restart the server (<code>./storm serve</code>). The terminal client (<code>./storm chat</code>) works without it.</p>
 """
 
 
