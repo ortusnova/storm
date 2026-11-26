@@ -273,8 +273,8 @@ function SetupHelp({ setup }: { setup: string }) {
       <Typography variant="body2">To set it up once:</Typography>
       <Box component="ol" sx={{ m: 0, pl: 2.5, fontSize: 13.5, '& li': { mb: 0.75 } }}>
         <li>
-          In Cloudflare, open <b>My Profile → API Tokens → Create Token → Create Custom Token</b>, and give it the permission{' '}
-          <b>Account → Cloudflare Pages → Edit</b>.
+          In Cloudflare, open <b>Manage account → Account API tokens → Create Token → Custom token</b>, and give it the single
+          permission <b>Account → Cloudflare Pages → Edit</b>, for your account. Nothing else is needed.
         </li>
         <li>
           Copy your <b>Account ID</b> from the dashboard (the right-hand column of an account's home page).

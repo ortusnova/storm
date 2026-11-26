@@ -80,8 +80,9 @@ about 150 KB) on a Cloudflare Pages project. It is meant for sending someone a l
 ./storm unpublish <session-id>
 ```
 
-Set up once: in Cloudflare create an API token with **Account → Cloudflare Pages → Edit**, then put it and your
-account id in `secrets.toml` (or the environment) and restart the server:
+Set up once: in Cloudflare (Manage account → Account API tokens) create a custom token whose only permission is
+**Account → Cloudflare Pages → Edit**, scoped to your account, then put it and your account id in `secrets.toml` (or
+the environment) and restart the server. No zone or user permissions are needed:
 
 ```toml
 CLOUDFLARE_ACCOUNT_ID = "…"
