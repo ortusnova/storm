@@ -253,3 +253,12 @@ cd web && pnpm test && pnpm build     # reducer tests; build into storm_server/s
 ```
 
 The design is in `docs/web-ui-design.md`.
+
+## License
+
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). If you run a modified version of this as a
+service that other people use over a network, the AGPL requires you to offer them its source.
+
+It builds on other people's software under their own licenses: [STORM and Co-STORM](https://github.com/stanford-oval/storm)
+(Stanford OVAL, MIT) is installed from PyPI as `knowledge-storm`, and [dagre](https://github.com/dagrejs/dagre) (MIT) is
+included in every published page and kept, with its license, in `storm_server/publish/`.

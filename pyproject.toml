@@ -3,6 +3,8 @@ name = "storm-server"
 version = "0.1.0"
 description = "Co-STORM round tables and STORM articles on Claude, with a web UI and a terminal client."
 requires-python = ">=3.11"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 # Exact versions that are known to work are pinned in uv.lock.
 dependencies = [
     # Upstream STORM/Co-STORM from PyPI, pinned exactly: core.py patches its internals.
