@@ -38,6 +38,8 @@ export interface SessionSummary {
   turnCount: number;
   hasReport: boolean;
   outputStyle: OutputStyle;
+  /** Some page of this session is live on the internet. */
+  published: boolean;
   job: Job | null;
 }
 
@@ -82,6 +84,7 @@ export interface Report {
   history?: { atTurn: number; created: string; file: string }[];
   /** The latest report as visuals, once made. */
   visual: Visual | null;
+  publication: Publication | null;
 }
 
 export type Usage = Record<string, { prompt_tokens: number; completion_tokens: number }>;
@@ -114,6 +117,7 @@ export interface Article {
   polished: boolean;
   /** The article as visuals, once made. */
   visual: Visual | null;
+  publication: Publication | null;
 }
 
 export interface StormSnapshot extends SnapshotBase {
@@ -225,9 +229,30 @@ export interface VisualSection {
 export interface Visual {
   id: number;
   created: string;
+  /** The model's short title for the document; null for a visual made before it asked for one. */
+  title: string | null;
   /** `provider/model` that made it. */
   model: string;
   sections: VisualSection[];
+}
+
+/** A visual version published as a page on Cloudflare Pages. */
+export interface Publication {
+  url: string;
+  title: string;
+  showQuestion: boolean;
+  published: string;
+  updated: string;
+  /** The visual version has been drawn again since the page was published. */
+  outdated: boolean;
+}
+
+export interface PublishingStatus {
+  configured: boolean;
+  project: string | null;
+  customDomain: string | null;
+  /** How to set it up, when it is not. */
+  setup: string;
 }
 
 export type Snapshot = CoStormSnapshot | StormSnapshot;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initialState, nodesCiting, reduce, sourcesUnder } from './reducer.ts';
-import type { CoStormSnapshot, StormSnapshot, Turn, Visual } from './types.ts';
+import type { CoStormSnapshot, Publication, StormSnapshot, Turn, Visual } from './types.ts';
 
 const base = {
   id: 's',
@@ -14,6 +14,7 @@ const base = {
   turnCount: 0,
   hasReport: false,
   outputStyle: 'article' as const,
+  published: false,
   job: null,
   seq: 5,
   usage: {},
@@ -112,19 +113,30 @@ test('STORM: live dialogue by index, then the grouped research replaces it', () 
   assert.equal((state.snapshot as StormSnapshot).phase, 'article');
 });
 
-const drawn: Visual = { id: 1, created: 't', model: 'p/m', sections: [] };
+const drawn: Visual = { id: 1, created: 't', title: null, model: 'p/m', sections: [] };
 
 test('the visual version attaches to the article or to the report', () => {
-  const article = { markdown: '# a', sources: {}, polished: true, visual: null };
+  const article = { markdown: '# a', sources: {}, polished: true, visual: null, publication: null };
   let state = initialState({ ...storm(), article });
   state = reduce(state, { seq: 6, type: 'visual', data: drawn });
   const stormSnap = state.snapshot as StormSnapshot;
   assert.equal(stormSnap.article?.visual, drawn);
   assert.equal(stormSnap.article?.markdown, '# a');
 
-  const report = { markdown: '# r', atTurn: 2, created: null, visual: null };
+  const report = { markdown: '# r', atTurn: 2, created: null, visual: null, publication: null };
   state = reduce(initialState({ ...costorm(), report }), { seq: 6, type: 'visual', data: drawn });
   assert.equal((state.snapshot as CoStormSnapshot).report?.visual, drawn);
+});
+
+test('publishing and unpublishing update the page link and the published flag', () => {
+  const page: Publication = { url: 'https://x.pages.dev/r/abc/', title: 'T', showQuestion: false, published: 'a', updated: 'a', outdated: false };
+  const article = { markdown: '# a', sources: {}, polished: true, visual: drawn, publication: null };
+  let state = reduce(initialState({ ...storm(), article }), { seq: 6, type: 'publication', data: page });
+  assert.equal((state.snapshot as StormSnapshot).article?.publication, page);
+  assert.equal(state.snapshot.published, true);
+  state = reduce(state, { seq: 7, type: 'publication', data: null });
+  assert.equal((state.snapshot as StormSnapshot).article?.publication, null);
+  assert.equal(state.snapshot.published, false);
 });
 
 test('a visual arriving before there is a document to attach it to changes nothing else', () => {

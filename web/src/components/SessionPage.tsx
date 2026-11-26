@@ -92,8 +92,14 @@ function DeleteButton({ snapshot }: { snapshot: Snapshot }) {
     <IconButton
       size="small"
       onClick={remove}
-      disabled={snapshot.job !== null || pending !== null}
-      title={snapshot.job ? 'Stop the running job to delete' : 'Delete session'}
+      disabled={snapshot.job !== null || snapshot.published || pending !== null}
+      title={
+        snapshot.job
+          ? 'Stop the running job to delete'
+          : snapshot.published
+            ? 'Unpublish the page before deleting the session'
+            : 'Delete session'
+      }
     >
       {pending ? <CircularProgress size={18} /> : <DeleteOutlinedIcon fontSize="small" />}
     </IconButton>

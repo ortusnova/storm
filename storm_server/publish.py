@@ -45,6 +45,8 @@ API = "https://api.cloudflare.com/client/v4"
 DEFAULT_PROJECT = "storm-shares"
 PRODUCTION_BRANCH = "main"
 PROJECT_NOT_FOUND = 8000007
+#: Cloudflare's codes for a missing, malformed or insufficient token.
+AUTH_CODES = (9106, 9109, 10000, 6003, 6111)
 #: Files that travel as fields of the deployment request, not as uploaded assets.
 NOT_ASSETS = ("_headers", "_redirects", "_routes.json", "_worker.js")
 UPLOAD_BATCH_BYTES = 40 * 1024 * 1024
@@ -104,13 +106,20 @@ def model_name(spec: str) -> str:
     return " ".join([w.capitalize() for w in words if not w.isdigit()] + ([version] if version else []))
 
 
-def suggest_title(topic: str, deck: str) -> str:
-    """A topic that reads as a title is one; a topic written as a paragraph is a prompt, so use the gist."""
+def suggest_title(topic: str, drawn: dict) -> str:
+    """A topic that reads as a title is one. A topic written as a paragraph is a prompt: use the model's own
+    title for the document, or failing that the opening gist, cut at a clause."""
     topic = " ".join(topic.split()).rstrip("?.! ")
     if topic and len(topic) <= 80:
         return topic
-    first = re.split(r"(?<=[.!?])\s", " ".join(deck.split()), maxsplit=1)[0].rstrip(".")
-    return (first if len(first) <= 90 else first[:87].rsplit(" ", 1)[0] + "…") or "Research article"
+    if drawn.get("title"):
+        return drawn["title"]
+    gist = drawn["sections"][0]["gist"] if drawn.get("sections") else ""
+    first = re.split(r"(?<=[.!?])\s", " ".join(gist.split()), maxsplit=1)[0].rstrip(".")
+    if len(first) > 90:
+        clause = max(first.rfind(sep, 30, 90) for sep in (",", ";", ":"))
+        first = first[:clause] if clause > 0 else first[:87].rsplit(" ", 1)[0] + "…"
+    return first or "Research article"
 
 
 def cited_numbers(sections: List[dict]) -> set:
@@ -274,8 +283,11 @@ class CloudflarePages:
         if response.status_code >= 400 or body.get("success") is False:
             errors = body.get("errors") or []
             detail = "; ".join(f"{e.get('message')} (code {e.get('code')})" for e in errors) or response.text[:200]
-            if response.status_code in (401, 403):
-                detail += ". The token needs the permission Account → Cloudflare Pages → Edit, for this account."
+            if response.status_code in (401, 403) or any(e.get("code") in AUTH_CODES for e in errors):
+                detail += (
+                    ". Check CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN: the token needs the permission "
+                    "Account → Cloudflare Pages → Edit, for this account."
+                )
             raise PublishError(f"Cloudflare {method} {path.split('?')[0]}: HTTP {response.status_code}: {detail}", response.status_code, [e.get("code") for e in errors])
         return body.get("result")
 

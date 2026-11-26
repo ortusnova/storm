@@ -149,11 +149,22 @@ Rules:
 """.strip()
 
 
-def prompt_for(topic: str, unit: Unit) -> str:
+TITLE_RULE = (
+    '- This is the first section, so also give "document_title": a plain title for the whole document, at most 8 words, '
+    "no quotes, no colon-subtitle, written as a noun phrase."
+)
+
+
+def prompt_for(topic: str, unit: Unit, first: bool = False) -> str:
     titles = [p.title for p in unit.parts()]
+    rules = RULES.format(cites=unit.cites)
+    if first:
+        rules = rules.replace("- Answer with JSON only", TITLE_RULE + "\n- Answer with JSON only", 1).replace(
+            '{{"section_gist"', '{{"document_title": str, "section_gist"'
+        ).replace('{"section_gist"', '{"document_title": str, "section_gist"')
     return (
         "You turn one section of a long research document into visuals for visual learners who are new to the topic.\n\n"
-        f"{FORMATS}\n\n{RULES.format(cites=unit.cites)}\n\n"
+        f"{FORMATS}\n\n{rules}\n\n"
         f"The document's topic: {topic}\n"
         f"Section title: {unit.title}\n"
         f"Blocks to return, in order: {json.dumps(titles)}\n\n"
@@ -373,16 +384,24 @@ def normalize_section(unit: Unit, result: Optional[dict], sources: Dict[int, dic
 # --------------------------------------------------------------------------- the pass
 
 
-def ask(lm: Callable, topic: str, unit: Unit) -> Optional[dict]:
+def ask(lm: Callable, topic: str, unit: Unit, first: bool = False) -> Optional[dict]:
     """One section's reply as parsed JSON. None if the model never produced usable JSON."""
     for attempt in range(1, ATTEMPTS + 1):
-        reply = lm(prompt_for(topic, unit))
+        reply = lm(prompt_for(topic, unit, first))
         text = reply[0] if isinstance(reply, list) else reply
         try:
             return parse_json(text if isinstance(text, str) else str(text))
         except (ValueError, json.JSONDecodeError) as e:
             log.warning("Visual pass, section %r: unusable reply (%s), attempt %d of %d", unit.title, e, attempt, ATTEMPTS)
     return None
+
+
+@dataclass
+class Drawing:
+    """What the pass made: validated sections, and the model's title for the document (empty if it gave none)."""
+
+    sections: List[dict]
+    title: str = ""
 
 
 def make_visual(
@@ -393,8 +412,8 @@ def make_visual(
     progress: Optional[Callable[[int, int], None]] = None,
     check_stop: Optional[Callable[[], None]] = None,
     workers: int = 4,
-) -> List[dict]:
-    """Sections of validated blocks for a document.
+) -> Drawing:
+    """Sections of validated blocks for a document, and a title for it.
 
     `sources`: number -> {"snippets": [...]}, for the numbers the document cites. A failure
     of the model call itself (limit, sign-in, network) is raised; a reply that cannot be
@@ -402,14 +421,17 @@ def make_visual(
     """
     units = split_document(markdown)
     if not units:
-        return []
-    done = 0
+        return Drawing([])
+    done, title = 0, ""
 
-    def one(unit: Unit) -> dict:
-        nonlocal done
+    def one(indexed) -> dict:
+        nonlocal done, title
+        index, unit = indexed
         if check_stop:
             check_stop()
-        result = ask(lm, topic, unit)
+        result = ask(lm, topic, unit, first=index == 0)
+        if index == 0:
+            title = clip((result or {}).get("document_title"), 90).strip(" .\"'")
         section = normalize_section(unit, result, sources)
         done += 1
         if progress:
@@ -417,4 +439,4 @@ def make_visual(
         return section
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        return list(pool.map(one, units))
+        return Drawing(list(pool.map(one, enumerate(units))), title)

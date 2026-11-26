@@ -2,6 +2,7 @@ import AddIcon from '@mui/icons-material/Add';
 import MenuIcon from '@mui/icons-material/Menu';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
+import PublicIcon from '@mui/icons-material/Public';
 import { Box, Button, ButtonBase, CircularProgress, Drawer, IconButton, Link, Typography, useMediaQuery } from '@mui/material';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { ACTIVE, type SessionSummary } from '../../shared/types.ts';
@@ -168,6 +169,7 @@ function SessionItem({ session, selected, progress }: { session: SessionSummary;
           sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: busy ? 'primary.main' : 'text.secondary' }}
         >
           {busy && <CircularProgress size={9} />}
+          {session.published && !busy && <PublicIcon titleAccess="Published" sx={{ fontSize: 12 }} />}
           {problem && !busy && (
             <Box
               component="span"

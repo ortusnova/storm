@@ -13,6 +13,7 @@ import type {
   Status,
   StormPhase,
   StormSnapshot,
+  Publication,
   Turn,
   Usage,
   Visual,
@@ -94,6 +95,17 @@ export function reduce(state: SessionState, event: ServerEvent): SessionState {
       return state.snapshot.mode === 'storm'
         ? withStorm(state, seq, (s) => ({ article: s.article && { ...s.article, visual: data as Visual } }))
         : withCoStorm(state, seq, (s) => ({ report: s.report && { ...s.report, visual: data as Visual } }));
+
+    case 'publication':
+      return state.snapshot.mode === 'storm'
+        ? withStorm(state, seq, (s) => ({
+            article: s.article && { ...s.article, publication: data as Publication | null },
+            published: data !== null,
+          }))
+        : withCoStorm(state, seq, (s) => ({
+            report: s.report && { ...s.report, publication: data as Publication | null },
+            published: data !== null,
+          }));
 
     case 'storm.phase':
       return withStorm(state, seq, () => ({ phase: data as StormPhase }));

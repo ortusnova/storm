@@ -114,7 +114,7 @@ class Session:
         spec = f"{provider.id}/{model}"
         lm = self.recorder.attach(provider.make_lm(model, 6000), "visual_lm", spec)
         self.progress("visual", "Drawing the visual version")
-        sections = visual.make_visual(
+        drawing = visual.make_visual(
             lm,
             self.topic,
             markdown,
@@ -122,10 +122,10 @@ class Session:
             progress=lambda done, total: self.progress("visual", f"Drew {done} of {total} sections"),
             check_stop=self.check_stop,
         )
-        if not sections:
+        if not drawing.sections:
             raise Invalid("There is nothing to draw: the document is empty.")
         with self.database.write() as db:
-            save_visual(db, document_id, sections, spec, self.job["id"] if self.job else None)
+            save_visual(db, document_id, drawing.sections, spec, self.job["id"] if self.job else None, drawing.title)
         with self.database.read() as db:
             self.publish("visual", read.visual(db, document_id))
 
@@ -150,7 +150,7 @@ class Session:
         """The page exactly as it would be published."""
         document_id, _, sources = self._document_inputs()
         drawn = self._drawn(document_id)
-        title = (title or "").strip() or sharing.suggest_title(self.topic, drawn["sections"][0]["gist"] if drawn["sections"] else "")
+        title = (title or "").strip() or sharing.suggest_title(self.topic, drawn)
         return sharing.render_page(title=title, topic=self.topic, show_question=show_question, visual=drawn, sources=sources)
 
     def start_publishing(self, title: Optional[str], show_question: bool) -> dict:
@@ -162,7 +162,7 @@ class Session:
         def work():
             _, _, sources = self._document_inputs()
             drawn = self._drawn(document_id)
-            chosen = (title or "").strip() or sharing.suggest_title(self.topic, drawn["sections"][0]["gist"] if drawn["sections"] else "")
+            chosen = (title or "").strip() or sharing.suggest_title(self.topic, drawn)
             result = self.manager.publisher.publish(
                 document_id=document_id,
                 title=chosen,

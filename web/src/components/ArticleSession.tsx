@@ -25,6 +25,7 @@ import type { DialogueTurn, Progress, StormPhase, StormSnapshot } from '../../sh
 import { api, reportUrl, useAction } from '../api.ts';
 import Markdown, { headingsOf } from './Markdown.tsx';
 import OutputToggle, { DrawingNotice, useOutputView } from './OutputToggle.tsx';
+import ShareButton from './PublishDialog.tsx';
 import { SourceList } from './Sources.tsx';
 import VisualView from './visual/VisualView.tsx';
 
@@ -79,6 +80,7 @@ export default function ArticleSession({ snapshot, progress }: { snapshot: Storm
           making={drawing.pending !== null || snapshot.job?.op === 'visual'}
           onMake={makeVisual}
         />
+        {visual && <ShareButton snapshot={snapshot} publication={article.publication} visual={visual} progress={progress?.text} />}
         <Button size="small" startIcon={<DownloadIcon />} href={reportUrl(snapshot.id)}>
           .md
         </Button>

@@ -411,6 +411,8 @@ class Visual(Base):
     job_id: Mapped[Optional[str]] = mapped_column(ForeignKey("job.id", ondelete="SET NULL"))
     model_id: Mapped[int] = mapped_column(ForeignKey("model.id"))
     created_at: Mapped[str] = mapped_column(String(32), default=now)
+    #: The model's short title for the document; unset for a visual made before it asked for one.
+    title: Mapped[Optional[str]] = mapped_column(Text)
 
     document: Mapped[Document] = relationship(back_populates="visual")
     model: Mapped[Model] = relationship()

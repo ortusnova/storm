@@ -62,12 +62,19 @@ export default function OutputToggle({
   );
 }
 
-/** Shown while the visual version is being made. */
+const DOING: Record<string, string> = {
+  visual: 'Drawing the visual version',
+  publish: 'Publishing',
+  unpublish: 'Taking the page down',
+};
+
+/** Shown while the visual version is being made, or while a page is being published or taken down. */
 export function DrawingNotice({ job, progress }: { job: Job | null; progress: string | undefined }) {
-  if (!job || (job.op !== 'visual' && job.phase !== 'visual')) return null;
+  const drawing = job !== null && (job.op === 'visual' || job.phase === 'visual');
+  if (!job || (!drawing && !DOING[job.op])) return null;
   return (
     <Alert severity="info" icon={<CircularProgress size={18} />} sx={{ borderRadius: 0 }}>
-      {progress || 'Drawing the visual version'}… The text is ready to read meanwhile.
+      {progress || DOING[drawing ? 'visual' : job.op]}…{drawing ? ' The text is ready to read meanwhile.' : ''}
     </Alert>
   );
 }

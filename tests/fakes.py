@@ -272,4 +272,7 @@ class FakeVisualLM:
             else:
                 data = {"items": [{"title": name, "text": "Something happened.", "cites": cites[:1] + [999]}]}
                 blocks.append({"subsection": name, "format": "bullets", "why": "Parallel points.", "data": data})
-        return {"section_gist": f"About {title}.", "blocks": blocks}
+        reply = {"section_gist": f"About {title}.", "blocks": blocks}
+        if '"document_title"' in prompt:
+            reply["document_title"] = '"A **Short** Title [1]."'
+        return reply

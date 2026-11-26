@@ -224,6 +224,7 @@ def visual(db: Db, document_id: int) -> Optional[dict]:
     return {
         "id": found.id,
         "created": found.created_at,
+        "title": found.title,
         "model": found.model.spec,
         "sections": [
             {

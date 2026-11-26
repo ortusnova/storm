@@ -54,10 +54,16 @@ def test_file_hash_is_blake3_of_base64_text_and_the_extension():
     assert len(publish.file_hash(data, "x.html")) == 32
 
 
-def test_titles_come_from_a_short_topic_or_the_gist():
-    assert publish.suggest_title("The Cornish language revival?", "Gist.") == "The Cornish language revival"
+def test_titles_come_from_a_short_topic_the_models_title_or_the_gist():
+    drawn = {"title": "Why Diagrams Help", "sections": [{"gist": "Visual formats help. They also need design."}]}
+    assert publish.suggest_title("The Cornish language revival?", drawn) == "The Cornish language revival"
     long = "We are using a program by stanford called storm. It outputs a wall of text. What are better options " * 2
-    assert publish.suggest_title(long, "Visual formats help. They also need design.") == "Visual formats help"
+    assert publish.suggest_title(long, drawn) == "Why Diagrams Help"
+    # a visual made before titles were asked for: the gist, cut at a clause rather than mid-thought
+    old = {"title": None, "sections": [{"gist": "STORM's dense text can be restructured into diagrams, maps, comics or slides, which usually help learners a lot."}]}
+    assert publish.suggest_title(long, old) == "STORM's dense text can be restructured into diagrams, maps, comics or slides"
+    assert publish.suggest_title(long, {"title": None, "sections": [{"gist": "Short one."}]}) == "Short one"
+    assert publish.suggest_title(long, {"title": None, "sections": []}) == "Research article"
 
 
 def test_the_status_says_what_is_missing(monkeypatch):
@@ -216,6 +222,13 @@ def test_a_refused_token_says_which_permission_it_needs(client, fake_engines, cl
     snap = publish_it(client, sid)
     assert snap["status"] == "error" and "Cloudflare Pages → Edit" in snap["error"]
     assert page_of(snap) is None and snap["published"] is False
+
+
+def test_bad_credentials_come_back_as_a_400_and_still_get_the_hint(client, fake_engines, cloudflare):
+    """Cloudflare answers a bogus token with HTTP 400 and code 9106, not a 401."""
+    cloudflare.fail["GET /accounts"] = cf.failure(400, 9106, "Authentication failed")
+    snap = publish_it(client, drawn_article(client))
+    assert snap["status"] == "error" and "CLOUDFLARE_API_TOKEN" in snap["error"] and "code 9106" in snap["error"]
 
 
 def test_a_failed_deploy_leaves_what_was_published_published(client, fake_engines, cloudflare):

@@ -6,6 +6,7 @@ import type {
   Job,
   Mode,
   Provider,
+  PublishingStatus,
   SearchProviderInfo,
   ServerEvent,
   SessionSummary,
@@ -140,6 +141,17 @@ export const api = {
   report: (id: string) => request<Job>('POST', `/sessions/${id}/report`),
   resume: (id: string) => request<Job>('POST', `/sessions/${id}/resume`),
   visual: (id: string) => request<Job>('POST', `/sessions/${id}/visual`),
+  publishing: () => request<PublishingStatus>('GET', '/publishing'),
+  publish: (id: string, title: string, showQuestion: boolean) =>
+    request<Job>('POST', `/sessions/${id}/publish`, { title: title || null, showQuestion }),
+  unpublish: (id: string) => request<Job>('DELETE', `/sessions/${id}/publish`),
+  previewPage: async (id: string, title: string, showQuestion: boolean): Promise<string> => {
+    const params = new URLSearchParams({ showQuestion: String(showQuestion) });
+    if (title.trim()) params.set('title', title.trim());
+    const res = await fetch(`/api/sessions/${id}/publish-preview?${params}`);
+    if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))) as { detail?: string });
+    return res.text();
+  },
   stop: (id: string) => request<{ stopping: boolean }>('POST', `/sessions/${id}/stop`),
   oldReport: (id: string, atTurn: number) =>
     request<{ markdown: string; atTurn: number }>('GET', `/sessions/${id}/reports/${atTurn}`),
@@ -170,6 +182,7 @@ const SESSION_EVENTS = [
   'storm.outline',
   'storm.article',
   'visual',
+  'publication',
 ];
 
 type Action = { kind: 'init'; snapshot: Snapshot } | { kind: 'event'; event: ServerEvent };

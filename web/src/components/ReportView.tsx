@@ -7,6 +7,7 @@ import { api, reportUrl, useAction } from '../api.ts';
 import { timeAgo } from '../route.ts';
 import Markdown from './Markdown.tsx';
 import OutputToggle, { DrawingNotice, useOutputView } from './OutputToggle.tsx';
+import ShareButton from './PublishDialog.tsx';
 import VisualView from './visual/VisualView.tsx';
 
 export default function ReportView({
@@ -85,6 +86,9 @@ export default function ReportView({
             making={pending === 'visual' || snapshot.job?.op === 'visual'}
             onMake={() => void makeVisual()}
           />
+        )}
+        {report && version === 'latest' && visual !== null && (
+          <ShareButton snapshot={snapshot} publication={report.publication} visual={visual} progress={progress?.text} />
         )}
         {report && (
           <Button size="small" startIcon={<DownloadIcon />} href={reportUrl(snapshot.id)}>

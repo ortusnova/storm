@@ -16,6 +16,9 @@ subsection: flowcharts for steps, trees for parts, concept maps for ideas that d
 other, tables, charts for numbers, bullets, callouts. The text stays one click away, and any
 finished session can get a visual version later with "Make visual version".
 
+A visual version can also be **published** as a web page on Cloudflare Pages and shared by its link (see
+[Sharing](#sharing-as-a-web-page)).
+
 ## Setup
 
 From a fresh clone:
@@ -67,6 +70,44 @@ it keeps going on the server if you close the tab or leave the terminal.
 In `./storm chat`: Enter lets the round table continue, typing joins in, then `/auto N`,
 `/stop`, `/mindmap`, `/report`, `/usage`, `/web`, `/quit`.
 
+## Sharing as a web page
+
+"Share" on a finished, visual article or report publishes it as one self-contained page (no external requests,
+about 150 KB) on a Cloudflare Pages project. It is meant for sending someone a link, not for a public site.
+
+```sh
+./storm publish <session-id> [--title "…"] [--show-question]    # asks first, then prints the link
+./storm unpublish <session-id>
+```
+
+Set up once: in Cloudflare create an API token with **Account → Cloudflare Pages → Edit**, then put it and your
+account id in `secrets.toml` (or the environment) and restart the server:
+
+```toml
+CLOUDFLARE_ACCOUNT_ID = "…"
+CLOUDFLARE_API_TOKEN = "…"
+# optional:
+STORM_PAGES_PROJECT = "storm-shares"          # created the first time you publish
+STORM_PUBLISH_BASE_URL = "https://r.example.com"   # if you serve the project on your own domain
+```
+
+- **Where it lives:** `https://<project>.pages.dev/r/<20 random hex digits>/`. Nothing links to it and the site
+  root lists nothing; every response carries `X-Robots-Tag: noindex` and `robots.txt` disallows everything. So it is
+  private by link: anyone who has the link can read it.
+- **What is on the page:** the title, the visuals, the original text of every section, and the title and link of each
+  cited source. The question the article answers is shown only if you tick "Show the question". Never the prompts,
+  searches, model calls, passages kept from the sources, or session details. The dialog shows the page itself, as
+  it would be published, before you confirm.
+- **Safety:** model-written text is escaped, the page's Content-Security-Policy forbids every network request, and
+  source links are only ever `http(s)`.
+- **Updating and unpublishing:** "Update the page" keeps the same link. A Pages deployment replaces the whole site, so
+  each publish or unpublish redeploys every live page (they are kept in the `publication` table exactly as published).
+  Unpublishing also deletes the older deployments, which would otherwise stay readable at their own addresses. Cloudflare's
+  free plan allows 500 deployments a month, so a publish or unpublish costs one.
+- **A deploy is only reported done once the page itself has been fetched.** Pages accepts a file stored under a wrong
+  hash and then serves 404s for it; this is how that would show.
+- A published session cannot be deleted until it is unpublished.
+
 ## Where things are kept
 
 | What | Where |
@@ -95,6 +136,7 @@ documents too.
 - **The visual version of a document:** `visual` (one per article or report), `visual_section`
   and `visual_block` (one per subsection: its format, the format's JSON, and the subsection's
   own text). Its `[n]` citations are the document's own.
+- **Published pages:** `publication` (a document's page as published, its link, title and when).
 - **The round table's mind map:** `mind_map_node`, `mind_map_evidence`.
 - **What ran:** `job` (every warm start, turn, report and article run, with its outcome,
   error and search warning) and `llm_call`, `llm_message`, `llm_output`: every model call
@@ -185,6 +227,7 @@ Every `COSTORM_*` variable can also be given as `STORM_*`.
 | Storage | SQLite through SQLAlchemy 2, Alembic migrations | `storm_server/store/` |
 | Terminal client | the same API as the browser | `storm_server/cli.py` |
 | Web UI | Vite + React + MUI, built into `storm_server/static/` | `web/` |
+| Sharing | one self-contained HTML page per share, deployed to one Cloudflare Pages project by direct upload (the steps `wrangler pages deploy` takes, without Node) | `storm_server/publish.py`, `storm_server/publish/` |
 | Visual output | one model call per section picks a format per subsection; every reply is validated (citations, numbers found in the text and the sources, every subsection covered); the UI draws each format | `storm_server/visual.py`, `web/src/components/visual/` |
 | Models | defaults: Claude Sonnet 5.5 for answers, writing and outlines; Claude Haiku 5.5 for turn-taking, the mind map and STORM's research conversations | `storm_server/providers.py`; `COSTORM_STRONG_MODEL`, `COSTORM_FAST_MODEL`, or per session |
 | Search | Keenable, or SearXNG on `127.0.0.1:8888` (podman, container `storm-searxng`) | `storm_server/search.py`, `STORM_SEARCH`, `KEENABLE_API_KEY`, `SEARXNG_URL` |

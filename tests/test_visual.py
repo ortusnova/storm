@@ -1,3 +1,4 @@
+import json
 import pytest
 from sqlalchemy import func, select
 
@@ -211,8 +212,9 @@ def test_the_model_is_retried_on_unusable_json_and_a_hopeless_section_is_left_as
     replies = iter(["no json", "```json\n{\"blocks\": [], \"section_gist\": \"ok\"}\n```"])
     assert visual.ask(lambda prompt: [next(replies)], "t", visual.split_document(ARTICLE)[1])["section_gist"] == "ok"
     out = visual.make_visual(lambda prompt: ["never json"], "t", ARTICLE, SOURCES)
-    assert [s["title"] for s in out] == ["Summary", "Overview", "Closing"]
-    assert all(b["format"] == "text" for s in out for b in s["blocks"])
+    assert [s["title"] for s in out.sections] == ["Summary", "Overview", "Closing"]
+    assert all(b["format"] == "text" for s in out.sections for b in s["blocks"])
+    assert out.title == ""
 
 
 def test_a_failing_model_call_is_raised_not_swallowed():
@@ -340,3 +342,23 @@ def test_deleting_a_session_deletes_its_visual(client, fake_engines):
     assert client.delete(f"/api/sessions/{sid}").status_code == 204
     with client.app.state.manager.database.read() as db:
         assert [db.scalar(select(func.count()).select_from(t)) for t in (Visual, VisualSection, VisualBlock, Document)] == [0, 0, 0, 0]
+
+
+def test_the_first_section_is_asked_for_a_title_for_the_whole_document():
+    seen = []
+
+    def lm(prompt):
+        seen.append(prompt)
+        return [json.dumps({"document_title": '"Why Diagrams Help."', "section_gist": "g", "blocks": []})]
+
+    drawing = visual.make_visual(lm, "a long prompt", ARTICLE, SOURCES)
+    assert drawing.title == "Why Diagrams Help"
+    asked = [p for p in seen if "document_title" in p]
+    assert len(asked) == 1 and "Section title: summary" in asked[0]  # only the first section
+    assert "plain title for the whole document" in asked[0]
+
+
+def test_the_title_is_stored_with_the_visual_and_cleaned(client, fake_engines):
+    sid = start(client, "storm", "visual")
+    _, drawn = visual_of(client, wait_idle(client, sid)["id"])
+    assert drawn["title"] == "A Short Title"
