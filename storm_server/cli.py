@@ -1,6 +1,7 @@
 """`./storm`: the terminal frontend. It talks to the server like the browser does.
 
-  ./storm serve [--dev]          start SearXNG if needed, then the server
+  ./storm serve [--dev]          start SearXNG if needed, the web UI (Vite with --dev), and the server;
+                                 Ctrl+C stops them all
   ./storm chat ["topic" | id]    round table (Co-STORM): new, or attach to an existing session
   ./storm article "topic" | id   one-shot article (STORM)
   ./storm list                   sessions and their status
@@ -13,6 +14,7 @@ import json
 import os
 import queue
 import shutil
+import signal
 import subprocess
 import sys
 import textwrap
@@ -120,7 +122,7 @@ def ensure_server():
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log = open(log_path, "a")
     subprocess.Popen(
-        [sys.executable, "-m", "storm_server", "serve", "--no-searxng"],
+        [sys.executable, "-m", "storm_server", "serve", "--no-searxng", "--no-web"],
         stdout=log,
         stderr=log,
         stdin=subprocess.DEVNULL,
@@ -443,32 +445,115 @@ def list_models(args):
         print(f"  {p['id']:<10} {p['label']:<10} {DIM}{state}{' (default)' if p['id'] == default else ''}{RESET}")
 
 
+def searxng_container_running() -> bool:
+    if not shutil.which("podman"):
+        return False
+    r = subprocess.run(
+        ["podman", "inspect", "-f", "{{.State.Running}}", SEARXNG_CONTAINER],
+        capture_output=True,
+        text=True,
+    )
+    return r.returncode == 0 and r.stdout.strip() == "true"
+
+
+def stop_searxng():
+    if searxng_container_running():
+        print("Stopping SearXNG…", flush=True)
+        subprocess.run(["podman", "stop", "-t", "3", SEARXNG_CONTAINER], stdout=subprocess.DEVNULL, check=False)
+
+
+def stop_group(proc: subprocess.Popen, name: str):
+    """Stop a child and everything it started (pnpm starts node starts vite)."""
+    if proc.poll() is not None:
+        return
+    print(f"Stopping {name}…", flush=True)
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
+    except ProcessLookupError:
+        pass
+    # pnpm puts what it starts in groups of their own, but they keep its session.
+    if shutil.which("pkill"):
+        subprocess.run(["pkill", "-KILL", "-s", str(proc.pid)], check=False)
+
+
+def start_web(dev: bool) -> "subprocess.Popen | None":
+    """Make the web UI available: the Vite dev server (--dev), or a build of it if there is none yet."""
+    web = ROOT / "web"
+    built = (Path(__file__).parent / "static" / "index.html").exists()
+    if not (web / "package.json").exists():
+        return None
+    if not shutil.which("pnpm"):
+        if not built:
+            print(f"{YELLOW}pnpm is not installed, so the web UI can't be built; the terminal client still works.{RESET}", file=sys.stderr, flush=True)
+        return None
+    if not (web / "node_modules").exists():
+        print("Installing the web UI's packages (first run)…", flush=True)
+        if subprocess.run(["pnpm", "install", "--frozen-lockfile"], cwd=web).returncode != 0:
+            print(f"{YELLOW}pnpm install failed; going on without the web UI.{RESET}", file=sys.stderr, flush=True)
+            return None
+    if dev:
+        return subprocess.Popen(
+            ["pnpm", "dev"],
+            cwd=web,
+            env={**os.environ, "STORM_PORT": str(PORT)},
+            start_new_session=True,  # Ctrl+C is ours to forward, so the shutdown happens in order
+        )
+    if not built:
+        print("Building the web UI (first run)…", flush=True)
+        if subprocess.run(["pnpm", "build"], cwd=web).returncode != 0:
+            print(f"{YELLOW}The web UI build failed; going on without it.{RESET}", file=sys.stderr, flush=True)
+    return None
+
+
 def serve(args):
+    """Run SearXNG, the web UI (Vite with --dev) and the server; Ctrl+C stops all three, in reverse."""
     import uvicorn
 
-    if not args.no_searxng:
-        ensure_searxng()
-    print("Starting STORM (loading the models takes a few seconds, up to a minute the first time)…", flush=True)
+    # SIGTERM and a closed terminal end the same orderly way Ctrl+C does.
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda *_: sys.exit(0))
 
-    def announce():
-        while not server_up():
-            time.sleep(0.5)
-        print(f"STORM is ready on http://{HOST}:{PORT}", flush=True)
-        if not (Path(__file__).parent / "static").exists():
-            print("The web UI is not built yet: cd web && pnpm install && pnpm build, then restart the server", file=sys.stderr, flush=True)
+    vite = None
+    try:
+        if not args.no_searxng:
+            ensure_searxng()
+        if not args.no_web:
+            vite = start_web(args.dev)
+        print("Starting STORM (loading the models takes a few seconds, up to a minute the first time)…", flush=True)
 
-    threading.Thread(target=announce, daemon=True).start()
-    uvicorn.run(
-        "storm_server.app:create_app",
-        factory=True,
-        host=HOST,
-        port=PORT,
-        reload=args.dev,
-        reload_dirs=[str(ROOT / "storm_server")] if args.dev else None,
-        log_level="warning",
-        # Open event streams never end by themselves; don't wait on them to stop.
-        timeout_graceful_shutdown=2,
-    )
+        def announce():
+            while not server_up():
+                time.sleep(0.5)
+            print(f"STORM is ready on http://{HOST}:{PORT}", flush=True)
+            if vite:
+                print("The web UI with hot reload is on http://localhost:5174", flush=True)
+
+        threading.Thread(target=announce, daemon=True).start()
+        uvicorn.run(
+            "storm_server.app:create_app",
+            factory=True,
+            host=HOST,
+            port=PORT,
+            reload=args.dev,
+            reload_dirs=[str(ROOT / "storm_server")] if args.dev else None,
+            log_level="warning",
+            # Open event streams never end by themselves; don't wait on them to stop.
+            timeout_graceful_shutdown=2,
+        )
+    except KeyboardInterrupt:
+        pass
+    finally:
+        # A second Ctrl+C must not leave a server behind half-stopped.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        if vite:
+            stop_group(vite, "the web UI")
+        if not args.no_searxng:
+            stop_searxng()
+        print("Stopped.", flush=True)
 
 
 def credentials(args):
@@ -496,9 +581,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="storm", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("serve", help="start the server (and SearXNG)")
-    p.add_argument("--dev", action="store_true", help="reload on code changes")
+    p = sub.add_parser("serve", help="start the server, the web UI and SearXNG; Ctrl+C stops them")
+    p.add_argument("--dev", action="store_true", help="reload on code changes (Python and the web UI)")
     p.add_argument("--no-searxng", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--no-web", action="store_true", help=argparse.SUPPRESS)
     p.set_defaults(func=serve)
 
     for name, func, help_text in (("chat", chat, "round table (Co-STORM)"), ("article", article, "one-shot article (STORM)")):

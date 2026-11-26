@@ -14,17 +14,17 @@ through Keenable (or a local SearXNG), with a web UI and a terminal client.
 From a fresh clone:
 
 ```sh
-uv sync                                  # Python environment in .venv, from uv.lock
-(cd web && pnpm install && pnpm build)   # the web UI, built into storm_server/static/
-./storm login                            # Claude subscription sign-in (or see "Model providers")
-./storm serve                            # then open http://127.0.0.1:8740
+uv sync                 # Python environment in .venv, from uv.lock
+./storm login           # Claude subscription sign-in (or see "Model providers")
+./storm serve           # builds the web UI the first time, then open http://127.0.0.1:8740
 ```
 
 You need:
 
 - **[uv](https://docs.astral.sh/uv/)**. It also installs Python 3.11 (`.python-version`) if the machine has none.
-- **Node 26 or newer and [pnpm](https://pnpm.io/) 12**, for the web UI only. Skip the build and the terminal client
-  (`./storm chat`) still works; the browser shows a note about the missing UI.
+- **Node 26 or newer and [pnpm](https://pnpm.io/) 12**, for the web UI only. `./storm serve` installs its packages
+  and builds it on the first run. Without them, the terminal client (`./storm chat`) still works and the browser
+  shows a note about the missing UI.
 - **A way to call Claude:** a Claude Pro/Max subscription (`./storm login`, or OpenCode's login if you have one) or an
   `ANTHROPIC_API_KEY` (environment, or copy `secrets.toml.example` to `secrets.toml`). `./storm auth-status` says what is set up.
 - **Optional:** [podman](https://podman.io/), only for the SearXNG search provider. The default, Keenable, needs
@@ -40,7 +40,7 @@ Check it: `.venv/bin/python -m pytest`. Tests that need session folders of the e
 ## Running
 
 ```sh
-./storm serve                      # start the server (and SearXNG, if podman is there), then open http://127.0.0.1:8740
+./storm serve                      # start SearXNG (if podman is there) and the server, then open http://127.0.0.1:8740
 ./storm chat "your topic"          # a round table in the terminal
 ./storm chat <session-id>          # attach to an existing one, also while it is open in a browser
 ./storm article "your topic"       # a one-shot article
@@ -48,6 +48,9 @@ Check it: `.venv/bin/python -m pytest`. Tests that need session folders of the e
 ./storm models                     # model and search providers, and the models each one offers
 ./storm login | logout | auth-status
 ```
+
+Ctrl+C in `./storm serve` stops everything it started: the server (gracefully), the web UI's dev
+server with `--dev`, and the SearXNG container. SIGTERM does the same.
 
 The server is the only thing that runs the engines; the browser and the terminal are both
 clients of it. `chat`, `article` and `list` start the server in the background if it is
@@ -182,9 +185,10 @@ Responses are cached on disk: `~/.storm_local_cache` (LiteLLM, API-key path) and
 uv sync                               # .venv from uv.lock; PyTorch comes from the CPU-only index
 
 .venv/bin/python -m pytest            # server and terminal client, with fake engines
-./storm serve --dev                   # reloads on Python changes
-cd web && pnpm install && pnpm dev    # http://localhost:5174, proxies /api to the server
-cd web && pnpm test && pnpm build     # reducer tests; build into storm_server/static/
+./storm serve --dev                   # reloads on Python changes, and starts the web UI's dev server
+                                      # (Vite, hot reload) on http://localhost:5174, proxying /api to the server
+cd web && pnpm test && pnpm build     # reducer tests; build into storm_server/static/ (rebuild after UI changes
+                                      # when using plain `./storm serve`)
 ```
 
 The design is in `docs/web-ui-design.md`.
