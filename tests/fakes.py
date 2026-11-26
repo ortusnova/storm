@@ -262,12 +262,8 @@ class FakeVisualLM:
     @staticmethod
     def answer(prompt: str) -> dict:
         cites = json.loads(re.search(r"only numbers from this list: (\[.*?\])", prompt).group(1))
-        titles = json.loads(re.search(r"Subsections, in order: (\[.*\])", prompt).group(1))
+        titles = json.loads(re.search(r"Blocks to return, in order: (\[.*\])", prompt).group(1))
         title = re.search(r"Section title: (.*)", prompt).group(1)
-        if titles[0].startswith("(none"):
-            titles = ["Introduction"]
-        elif "Has an introduction: yes" in prompt:
-            titles = ["Introduction"] + titles
         blocks = []
         for name in titles:
             if title == "summary":

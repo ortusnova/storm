@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initialState, nodesCiting, reduce, sourcesUnder } from './reducer.ts';
-import type { CoStormSnapshot, StormSnapshot, Turn } from './types.ts';
+import type { CoStormSnapshot, StormSnapshot, Turn, Visual } from './types.ts';
 
 const base = {
   id: 's',
@@ -110,6 +110,26 @@ test('STORM: live dialogue by index, then the grouped research replaces it', () 
   state = reduce(state, { seq: 10, type: 'storm.phase', data: 'article' });
   assert.equal((state.snapshot as StormSnapshot).draftOutline, '# d');
   assert.equal((state.snapshot as StormSnapshot).phase, 'article');
+});
+
+const drawn: Visual = { id: 1, created: 't', model: 'p/m', sections: [] };
+
+test('the visual version attaches to the article or to the report', () => {
+  const article = { markdown: '# a', sources: {}, polished: true, visual: null };
+  let state = initialState({ ...storm(), article });
+  state = reduce(state, { seq: 6, type: 'visual', data: drawn });
+  const stormSnap = state.snapshot as StormSnapshot;
+  assert.equal(stormSnap.article?.visual, drawn);
+  assert.equal(stormSnap.article?.markdown, '# a');
+
+  const report = { markdown: '# r', atTurn: 2, created: null, visual: null };
+  state = reduce(initialState({ ...costorm(), report }), { seq: 6, type: 'visual', data: drawn });
+  assert.equal((state.snapshot as CoStormSnapshot).report?.visual, drawn);
+});
+
+test('a visual arriving before there is a document to attach it to changes nothing else', () => {
+  const state = reduce(initialState(storm()), { seq: 6, type: 'visual', data: drawn });
+  assert.equal((state.snapshot as StormSnapshot).article, null);
 });
 
 test('events for the other mode are ignored', () => {

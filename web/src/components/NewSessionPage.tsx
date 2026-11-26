@@ -21,7 +21,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
-import type { Config, Mode, Provider, SearchProviderInfo } from '../../shared/types.ts';
+import type { Config, Mode, OutputStyle, Provider, SearchProviderInfo } from '../../shared/types.ts';
 import { api, useConfig, useHealth } from '../api.ts';
 import { navigate } from '../route.ts';
 import { SidebarButton } from './AppShell.tsx';
@@ -39,6 +39,27 @@ const MODES: { mode: Mode; title: string; text: string; submit: string }[] = [
     title: 'One-shot article',
     text: 'STORM researches the topic from several perspectives and writes a cited, Wikipedia-style article in one go. Nothing to steer; takes a few minutes.',
     submit: 'Write article',
+  },
+];
+
+const OUTPUTS: { style: OutputStyle; title: string; text: Record<Mode, string> }[] = [
+  {
+    style: 'article',
+    title: 'Wikipedia-style article',
+    text: {
+      storm: 'The cited article as STORM writes it: headings and paragraphs, with numbered sources.',
+      costorm: 'The cited report you ask for at any point: headings and paragraphs, with numbered sources.',
+    },
+  },
+  {
+    style: 'visual',
+    title: 'Visual format',
+    text: {
+      storm:
+        'The article redrawn with an outline to jump around: flowcharts, concept maps, trees, tables, charts and bullets, one fitting visual per subsection. The text stays one click away. One extra model pass at the end.',
+      costorm:
+        'Each report you write is also redrawn with an outline to jump around: flowcharts, concept maps, trees, tables, charts and bullets. The text stays one click away. One extra model pass per report.',
+    },
   },
 ];
 
@@ -67,6 +88,7 @@ export default function NewSessionPage() {
   const [providers, setProviders] = useState<Provider[] | null>(null);
   const [searches, setSearches] = useState<SearchProviderInfo[] | null>(null);
   const [mode, setMode] = useState<Mode>('costorm');
+  const [outputStyle, setOutputStyle] = useState<OutputStyle>('article');
   const [topic, setTopic] = useState('');
   const [options, setOptions] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +128,7 @@ export default function NewSessionPage() {
       const sent: Record<string, unknown> = {};
       for (const f of FIELDS[mode]) if (options[f.key]?.trim()) sent[f.key] = Number(options[f.key]);
       for (const key of ['strongModel', 'fastModel', 'search']) if (options[key]) sent[key] = options[key];
+      sent.outputStyle = outputStyle;
       const session = await api.create(mode, topic, sent);
       navigate(`/s/${session.id}`);
     } catch (e) {
@@ -147,6 +170,20 @@ export default function NewSessionPage() {
           <Box role="radiogroup" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
             {MODES.map((m) => (
               <ModeCard key={m.mode} title={m.title} text={m.text} selected={mode === m.mode} onSelect={() => setMode(m.mode)} />
+            ))}
+          </Box>
+        </Section>
+
+        <Section title="Output style">
+          <Box role="radiogroup" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+            {OUTPUTS.map((o) => (
+              <ModeCard
+                key={o.style}
+                title={o.title}
+                text={o.text[mode]}
+                selected={outputStyle === o.style}
+                onSelect={() => setOutputStyle(o.style)}
+              />
             ))}
           </Box>
         </Section>

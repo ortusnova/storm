@@ -15,6 +15,7 @@ import type {
   StormSnapshot,
   Turn,
   Usage,
+  Visual,
 } from './types.ts';
 
 export interface SessionState {
@@ -88,6 +89,11 @@ export function reduce(state: SessionState, event: ServerEvent): SessionState {
       return withCoStorm(state, seq, () => ({ experts: data as Expert[] }));
     case 'report':
       return withCoStorm(state, seq, () => ({ report: data as Report, hasReport: true }));
+
+    case 'visual':
+      return state.snapshot.mode === 'storm'
+        ? withStorm(state, seq, (s) => ({ article: s.article && { ...s.article, visual: data as Visual } }))
+        : withCoStorm(state, seq, (s) => ({ report: s.report && { ...s.report, visual: data as Visual } }));
 
     case 'storm.phase':
       return withStorm(state, seq, () => ({ phase: data as StormPhase }));

@@ -139,7 +139,7 @@ You render each subsection in exactly one of these formats. Pick by the shape of
 
 RULES = """
 Rules:
-- Cover every subsection listed, in order: one block per subsection, with the subsection's exact title. If the section has an introduction, add one block for it first with "subsection": "Introduction".
+- Return one block per title in the list of blocks, in that order, with "subsection" set to the title exactly as written. "Introduction" means the section's own text before its first subsection (or the whole section when it has none).
 - Use only facts stated in the section text. Do not add knowledge of your own.
 - Cite with the [n] numbers the text uses for that fact, and only numbers from this list: {cites}. Leave "cites" empty rather than guessing.
 - Keep every text field short: at most 30 words. Plain language for someone new to the topic. No markdown and no [n] markers inside text fields.
@@ -150,14 +150,13 @@ Rules:
 
 
 def prompt_for(topic: str, unit: Unit) -> str:
-    titles = [s.title for s in unit.subsections] or ["(none: render the whole section as one block)"]
+    titles = [p.title for p in unit.parts()]
     return (
         "You turn one section of a long research document into visuals for visual learners who are new to the topic.\n\n"
         f"{FORMATS}\n\n{RULES.format(cites=unit.cites)}\n\n"
         f"The document's topic: {topic}\n"
         f"Section title: {unit.title}\n"
-        f"Subsections, in order: {json.dumps(titles)}\n"
-        f"Has an introduction: {'yes' if unit.intro.strip() and unit.subsections else 'no'}\n\n"
+        f"Blocks to return, in order: {json.dumps(titles)}\n\n"
         f"Section text:\n{unit.markdown}"
     )
 
@@ -348,13 +347,16 @@ def text_block(part: Subsection) -> dict:
 def normalize_section(unit: Unit, result: Optional[dict], sources: Dict[int, dict]) -> dict:
     """The stored shape of one section: one validated block per part, in order."""
     checker = Checker(unit, sources)
+    listed = [b for b in (result or {}).get("blocks", []) if isinstance(b, dict)]
     chosen: Dict[str, dict] = {}
-    for block in (result or {}).get("blocks", []):
-        if isinstance(block, dict) and isinstance(block.get("subsection"), str):
+    for block in listed:
+        if isinstance(block.get("subsection"), str):
             chosen.setdefault(block["subsection"].strip().lower(), block)
+    parts = unit.parts()
     blocks = []
-    for part in unit.parts():
-        block = chosen.get(part.title.strip().lower())
+    for i, part in enumerate(parts):
+        # A block under another name still belongs to its place when the model returned one block per part.
+        block = chosen.get(part.title.strip().lower()) or (listed[i] if len(listed) == len(parts) else None)
         data, fmt = None, block.get("format") if block else None
         if fmt in CHOOSABLE and isinstance(block.get("data"), dict):
             data = getattr(checker, fmt)(block["data"])

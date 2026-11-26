@@ -9,6 +9,13 @@ through Keenable (or a local SearXNG), with a web UI and a terminal client.
 - **One-shot article (STORM):** STORM researches the topic from several perspectives and
   writes a cited, Wikipedia-style article in one go.
 
+Either kind can also be shown as **visuals** instead of a wall of text (the "Output style"
+choice on the New session page, or `--output visual` in the terminal): the finished article, or
+each round-table report, is redrawn with an outline to jump around, and one fitting visual per
+subsection: flowcharts for steps, trees for parts, concept maps for ideas that depend on each
+other, tables, charts for numbers, bullets, callouts. The text stays one click away, and any
+finished session can get a visual version later with "Make visual version".
+
 ## Setup
 
 From a fresh clone:
@@ -43,7 +50,7 @@ Check it: `.venv/bin/python -m pytest`. Tests that need session folders of the e
 ./storm serve                      # start SearXNG (if podman is there) and the server, then open http://127.0.0.1:8740
 ./storm chat "your topic"          # a round table in the terminal
 ./storm chat <session-id>          # attach to an existing one, also while it is open in a browser
-./storm article "your topic"       # a one-shot article
+./storm article "your topic"       # a one-shot article (--output visual also draws it, see the web UI)
 ./storm list                       # sessions and their status
 ./storm models                     # model and search providers, and the models each one offers
 ./storm login | logout | auth-status
@@ -85,6 +92,9 @@ documents too.
   ran and the evidence they read.
 - **What was written:** `document` (outline or article, draft or final, and for a
   round-table report the turn it was written at) and `document_citation` (each `[n]`).
+- **The visual version of a document:** `visual` (one per article or report), `visual_section`
+  and `visual_block` (one per subsection: its format, the format's JSON, and the subsection's
+  own text). Its `[n]` citations are the document's own.
 - **The round table's mind map:** `mind_map_node`, `mind_map_evidence`.
 - **What ran:** `job` (every warm start, turn, report and article run, with its outcome,
   error and search warning) and `llm_call`, `llm_message`, `llm_output`: every model call
@@ -92,7 +102,10 @@ documents too.
   and token use are computed from these, not stored.
 
 The schema is in `storm_server/store/models.py` (SQLAlchemy 2), migrated with Alembic
-(`storm_server/store/migrations/`) when the server starts. Session folders from the
+(`storm_server/store/migrations/`) when the server starts. Before a pending migration the
+database is copied next to itself (`storm.db.bak-<from>-before-<to>`), foreign keys are off
+while it runs (SQLite rebuilds tables, and with them on that deletes the rows of tables that
+cascade from them), and a migration that leaves any table with fewer rows is refused. Session folders from the
 earlier version are imported on start, with the model calls in their logs, and moved
 to `sessions.imported/`.
 
@@ -172,6 +185,7 @@ Every `COSTORM_*` variable can also be given as `STORM_*`.
 | Storage | SQLite through SQLAlchemy 2, Alembic migrations | `storm_server/store/` |
 | Terminal client | the same API as the browser | `storm_server/cli.py` |
 | Web UI | Vite + React + MUI, built into `storm_server/static/` | `web/` |
+| Visual output | one model call per section picks a format per subsection; every reply is validated (citations, numbers found in the text and the sources, every subsection covered); the UI draws each format | `storm_server/visual.py`, `web/src/components/visual/` |
 | Models | defaults: Claude Sonnet 5.5 for answers, writing and outlines; Claude Haiku 5.5 for turn-taking, the mind map and STORM's research conversations | `storm_server/providers.py`; `COSTORM_STRONG_MODEL`, `COSTORM_FAST_MODEL`, or per session |
 | Search | Keenable, or SearXNG on `127.0.0.1:8888` (podman, container `storm-searxng`) | `storm_server/search.py`, `STORM_SEARCH`, `KEENABLE_API_KEY`, `SEARXNG_URL` |
 | Embeddings | `BAAI/bge-small-en-v1.5` on CPU for both engines (Anthropic has no embeddings API) | `COSTORM_EMBEDDER` |

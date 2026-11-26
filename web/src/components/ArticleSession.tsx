@@ -24,7 +24,9 @@ import { useState } from 'react';
 import type { DialogueTurn, Progress, StormPhase, StormSnapshot } from '../../shared/types.ts';
 import { api, reportUrl, useAction } from '../api.ts';
 import Markdown, { headingsOf } from './Markdown.tsx';
+import OutputToggle, { DrawingNotice, useOutputView } from './OutputToggle.tsx';
 import { SourceList } from './Sources.tsx';
+import VisualView from './visual/VisualView.tsx';
 
 const STEPS: { phase: StormPhase; label: string; text: string }[] = [
   { phase: 'perspectives', label: 'Perspectives', text: 'Survey related topics to decide which viewpoints to research from' },
@@ -48,11 +50,16 @@ export default function ArticleSession({ snapshot, progress }: { snapshot: Storm
   const running = snapshot.job !== null;
   const showProgress = running || snapshot.phase !== 'done' || !snapshot.article;
   const [tab, setTab] = useState<'article' | 'references' | 'outline' | 'research'>('article');
+  const drawing = useAction();
+  const [view, setView] = useOutputView(snapshot.article?.visual?.id, snapshot.outputStyle === 'visual');
 
   if (showProgress && !snapshot.article?.polished) {
     return <RunProgress snapshot={snapshot} progress={progress} />;
   }
   const article = snapshot.article!;
+  const visual = article.visual;
+  const showVisual = tab === 'article' && view === 'visual' && visual;
+  const makeVisual = () => void drawing.run('visual', () => api.visual(snapshot.id)).catch(() => undefined);
   const headings = headingsOf(article.markdown).filter((h) => !/^summary$/i.test(h.title));
 
   return (
@@ -64,12 +71,27 @@ export default function ArticleSession({ snapshot, progress }: { snapshot: Storm
           <Tab value="outline" label="Outline" />
           <Tab value="research" label={`Research (${snapshot.research.length} perspectives)`} />
         </Tabs>
+        <OutputToggle
+          view={view}
+          onChange={setView}
+          hasVisual={visual != null}
+          disabled={running || drawing.pending !== null}
+          making={drawing.pending !== null || snapshot.job?.op === 'visual'}
+          onMake={makeVisual}
+        />
         <Button size="small" startIcon={<DownloadIcon />} href={reportUrl(snapshot.id)}>
           .md
         </Button>
       </Stack>
+      <DrawingNotice job={snapshot.job} progress={progress?.text} />
       <Box sx={{ flex: 1, overflow: 'auto' }}>
-        {tab === 'article' && (
+        {showVisual && (
+          <Box sx={{ maxWidth: 1100, mx: 'auto', px: 3, py: 3 }}>
+            <TopicTitle topic={snapshot.topic} />
+            <VisualView visual={visual} sources={article.sources} />
+          </Box>
+        )}
+        {tab === 'article' && !showVisual && (
           <Box sx={{ display: 'flex', gap: 4, maxWidth: 1100, mx: 'auto', px: 3, py: 3 }}>
             <Box component="nav" sx={{ width: 220, flexShrink: 0, display: { xs: 'none', md: 'block' } }}>
               <Box sx={{ position: 'sticky', top: 16 }}>
@@ -90,19 +112,7 @@ export default function ArticleSession({ snapshot, progress }: { snapshot: Storm
               </Box>
             </Box>
             <Paper variant="outlined" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 5 }, py: 4 }}>
-              <Typography
-                variant="h4"
-                sx={{
-                  // A topic written as a paragraph is a prompt, not a title: keep it small.
-                  fontSize: snapshot.topic.length > 90 ? 17 : 28,
-                  fontWeight: snapshot.topic.length > 90 ? 500 : 600,
-                  color: snapshot.topic.length > 90 ? 'text.secondary' : 'text.primary',
-                  lineHeight: 1.4,
-                  mb: 2,
-                }}
-              >
-                {snapshot.topic}
-              </Typography>
+              <TopicTitle topic={snapshot.topic} />
               <Markdown text={articleBody(article.markdown)} sources={article.sources} anchors />
             </Paper>
           </Box>
@@ -125,6 +135,25 @@ export default function ArticleSession({ snapshot, progress }: { snapshot: Storm
         )}
       </Box>
     </Box>
+  );
+}
+
+function TopicTitle({ topic }: { topic: string }) {
+  // A topic written as a paragraph is a prompt, not a title: keep it small.
+  const long = topic.length > 90;
+  return (
+    <Typography
+      variant="h4"
+      sx={{
+        fontSize: long ? 17 : 28,
+        fontWeight: long ? 500 : 600,
+        color: long ? 'text.secondary' : 'text.primary',
+        lineHeight: 1.4,
+        mb: 2,
+      }}
+    >
+      {topic}
+    </Typography>
   );
 }
 

@@ -139,6 +139,7 @@ export const api = {
   autoplay: (id: string, turns: number) => request<Job>('POST', `/sessions/${id}/autoplay`, { turns }),
   report: (id: string) => request<Job>('POST', `/sessions/${id}/report`),
   resume: (id: string) => request<Job>('POST', `/sessions/${id}/resume`),
+  visual: (id: string) => request<Job>('POST', `/sessions/${id}/visual`),
   stop: (id: string) => request<{ stopping: boolean }>('POST', `/sessions/${id}/stop`),
   oldReport: (id: string, atTurn: number) =>
     request<{ markdown: string; atTurn: number }>('GET', `/sessions/${id}/reports/${atTurn}`),
@@ -168,6 +169,7 @@ const SESSION_EVENTS = [
   'storm.research',
   'storm.outline',
   'storm.article',
+  'visual',
 ];
 
 type Action = { kind: 'init'; snapshot: Snapshot } | { kind: 'event'; event: ServerEvent };

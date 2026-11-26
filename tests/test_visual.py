@@ -100,6 +100,22 @@ def test_every_subsection_is_covered_in_order_even_when_the_model_skips_or_reord
     assert out["gist"] == "Gist."
 
 
+def test_a_block_under_the_wrong_name_still_takes_its_place_when_the_count_matches():
+    sole = section(reply(block("(none: render the whole section as one block)", "bullets", {"items": [{"title": "t", "text": "x"}]})), which=2)
+    assert [(b["subsection"], b["format"]) for b in sole["blocks"]] == [("Introduction", "bullets")]
+    # Three blocks for three parts, named badly: matched by position. Two for three: not guessed.
+    named = [block(f"made up {i}", "bullets", {"items": [{"title": "t", "text": "x"}]}) for i in range(3)]
+    assert [b["format"] for b in section(reply(*named))["blocks"]] == ["bullets"] * 3
+    assert [b["format"] for b in section(reply(*named[:2]))["blocks"]] == ["text"] * 3
+
+
+def test_the_prompt_lists_the_exact_blocks_to_return():
+    units = visual.split_document(ARTICLE)
+    assert 'Blocks to return, in order: ["Introduction", "Steps", "Numbers"]' in visual.prompt_for("t", units[1])
+    assert 'Blocks to return, in order: ["Introduction"]' in visual.prompt_for("t", units[2])
+    assert "(none" not in visual.prompt_for("t", units[2])
+
+
 def test_an_unknown_or_malformed_format_falls_back_to_the_text():
     out = section(reply(block("Steps", "pie_chart", {"x": 1}), block("Numbers", "flowchart", {"steps": [{"title": "only one"}]})))
     assert [b["format"] for b in out["blocks"]] == ["text", "text", "text"]
