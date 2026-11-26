@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<meta name="description" content="__DESCRIPTION__">
+<meta name="robots" content="noindex, nofollow">
+<meta property="og:type" content="article">
+<meta property="og:title" content="__TITLE__">
+<meta property="og:description" content="__DESCRIPTION__">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="__TITLE__">
+<meta name="twitter:description" content="__DESCRIPTION__">
+<meta name="color-scheme" content="light">
+<style>
+  :root {
+    --bg: #f6f4ef; --paper: #fff; --ink: #1f2430; --muted: #5d6472; --line: #e3dfd6;
+    --primary: #3f5fa8; --primary-soft: #e8edf7; --primary-line: #c9cfe0;
+    --warn: #b5631c; --warn-soft: #fbefe2; --ok: #2e7d32; --ok-soft: #e7f3e8;
+    --purple: #6a4c93; --purple-soft: #f1ecf8;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.6 var(--sans); color: var(--ink); background: var(--bg); }
+  a { color: var(--primary); }
+  button { font: inherit; color: inherit; }
+
+  /* top bar */
+  .bar { position: sticky; top: 0; z-index: 20; background: rgba(246,244,239,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar-in { max-width: 1240px; margin: 0 auto; padding: 8px 24px; display: flex; align-items: center; gap: 16px; }
+  .brand { font-weight: 800; letter-spacing: .02em; font-size: 15px; }
+  .bar .spacer { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--paper); }
+  .seg button { border: 0; background: none; padding: 5px 14px; font-size: 13.5px; cursor: pointer; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+  .seg button:not([aria-pressed="true"]):hover { background: var(--primary-soft); }
+
+  /* layout */
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px 80px; display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 40px; }
+  aside.toc { position: sticky; top: 56px; align-self: start; max-height: calc(100vh - 72px); overflow: auto; padding: 24px 4px 24px 0; font-size: 14px; }
+  main { grid-column: 2; min-width: 0; max-width: 880px; padding-top: 8px; }
+
+  /* article header */
+  .eyebrow { margin: 34px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); }
+  h1.title { font: 700 34px/1.2 var(--serif); margin: 0 0 14px; letter-spacing: -.01em; }
+  .deck { font: 400 20px/1.5 var(--serif); color: #323847; margin: 0 0 16px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 13.5px; margin-bottom: 12px; }
+  .meta span + span::before { content: "·"; margin-right: 14px; color: #b7b2a6; }
+  details.asked { margin: 6px 0 4px; font-size: 14px; color: var(--muted); }
+  details.asked summary { cursor: pointer; width: fit-content; }
+  details.asked p { margin: 8px 0 0; padding: 10px 14px; border-left: 4px solid var(--primary-line); background: var(--paper); border-radius: 0 8px 8px 0; color: #3b4150; }
+
+  /* outline */
+  .toc h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+  .toc .tools { display: flex; gap: 6px; margin-bottom: 10px; }
+  .toc .tools button { border: 1px solid var(--line); background: var(--paper); border-radius: 6px; padding: 2px 9px; font-size: 12px; cursor: pointer; }
+  .toc .tools button:hover { border-color: var(--primary); color: var(--primary); }
+  ul.tree, ul.tree ul { list-style: none; margin: 0; padding: 0; }
+  ul.tree ul { margin: 2px 0 6px 11px; padding-left: 12px; border-left: 2px solid #d6dbe8; }
+  .tnode { display: flex; align-items: baseline; gap: 4px; padding: 2px 4px; border-radius: 6px; line-height: 1.35; }
+  .tnode:hover { background: rgba(255,255,255,.7); }
+  .caret { flex: none; width: 18px; height: 18px; border: 0; background: none; padding: 0; cursor: pointer; color: var(--muted); font-size: 11px; transition: transform .12s; align-self: center; }
+  li.open > .tnode .caret { transform: rotate(90deg); }
+  li:not(.open) > ul { display: none; }
+  .tnode a { color: var(--ink); text-decoration: none; }
+  .tnode a:hover { color: var(--primary); text-decoration: underline; }
+  .tnode a.sec { font-weight: 600; }
+  .tnode .dot { flex: none; width: 18px; text-align: center; color: #9fb3dc; }
+  li.active > .tnode a.sec { color: var(--primary); }
+  .ftag { margin-left: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--primary); background: var(--primary-soft); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+
+  /* sections and blocks */
+  section.sec { margin-top: 46px; scroll-margin-top: 64px; }
+  section.sec > h2 { font: 700 26px/1.25 var(--serif); margin: 0 0 6px; }
+  section.sec > .gist { color: var(--muted); margin: 0 0 16px; max-width: 720px; }
+  .block { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; margin: 16px 0; scroll-margin-top: 72px; }
+  .bhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 16px 20px 0; }
+  .bhead h3 { margin: 0; font-size: 17px; line-height: 1.35; }
+  .fmt { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); cursor: help; }
+  .viz { padding: 14px 20px 18px; }
+  details.orig { border-top: 1px solid var(--line); }
+  details.orig summary { cursor: pointer; padding: 9px 20px; font-size: 13px; color: var(--muted); list-style: none; }
+  details.orig summary::-webkit-details-marker { display: none; }
+  details.orig summary::before { content: "▸ "; }
+  details.orig[open] summary::before { content: "▾ "; }
+  details.orig .text { padding: 0 20px 16px; font-size: 15px; color: #3b4150; }
+  @keyframes flash { from { box-shadow: 0 0 0 4px rgba(63,95,168,.45); } to { box-shadow: 0 0 0 4px rgba(63,95,168,0); } }
+  .flash { animation: flash 1.6s ease-out; }
+
+  /* citations */
+  a.cite { font-size: .68em; vertical-align: super; line-height: 1; margin: 0 1px; padding: 1px 5px; border-radius: 4px; background: var(--primary-soft); color: var(--primary); text-decoration: none; font-weight: 600; }
+  a.cite:hover { background: var(--primary); color: #fff; }
+
+  /* lead */
+  .answer { font: 600 19px/1.45 var(--serif); margin: 0 0 14px; }
+  .takes { display: grid; gap: 8px; }
+  .take { display: flex; gap: 12px; align-items: baseline; font-size: 15.5px; }
+  .take .n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 12px; display: grid; place-items: center; transform: translateY(4px); }
+  /* flowchart */
+  .flow { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 28px 32px; counter-reset: step; }
+  .step { position: relative; border: 2px solid var(--primary); border-radius: 10px; padding: 12px 14px; font-size: 14.5px; background: #fff; }
+  .step b { display: block; font-size: 15px; margin-bottom: 3px; }
+  .step::before { counter-increment: step; content: counter(step); position: absolute; top: -11px; left: 10px; background: var(--primary); color: #fff; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; }
+  .step.decision { border-style: dashed; border-color: var(--warn); }
+  .step.decision::before { content: "?"; background: var(--warn); }
+  .step:not(:last-child)::after { content: "→"; position: absolute; right: -25px; top: 50%; transform: translateY(-50%); color: #9aa3b5; font-size: 18px; }
+  /* tree */
+  .tree-viz { display: flex; align-items: flex-start; overflow-x: auto; }
+  .tree-viz .root { flex: none; background: var(--primary); color: #fff; font-weight: 600; padding: 12px 14px; border-radius: 10px; width: 180px; text-align: center; align-self: center; }
+  .tree-viz .branches { position: relative; padding-left: 30px; display: grid; gap: 12px; flex: 1; }
+  .tree-viz .branches::before { content: ""; position: absolute; left: 14px; top: 14px; bottom: 14px; border-left: 2px solid var(--primary-line); }
+  .tree-viz .branch { position: relative; }
+  .tree-viz .branch::before { content: ""; position: absolute; left: -16px; top: 15px; width: 16px; border-top: 2px solid var(--primary-line); }
+  .tree-viz .blabel { display: inline-block; border: 2px solid var(--primary); border-radius: 8px; padding: 3px 10px; font-weight: 600; font-size: 14.5px; background: #fff; }
+  .tree-viz .kids { display: grid; gap: 4px; margin: 6px 0 0 16px; }
+  .tree-viz .kid { font-size: 14px; border-left: 3px solid #9fb3dc; padding: 3px 10px; background: var(--bg); border-radius: 0 6px 6px 0; }
+  .tree-viz .kid .note { color: var(--muted); }
+  /* concept map */
+  svg.cmap { display: block; width: 100%; height: auto; background: #fcfbf8; border: 1px solid var(--line); border-radius: 10px; }
+  svg.cmap .n rect { fill: var(--primary-soft); stroke: var(--primary); stroke-width: 2; }
+  svg.cmap .n text { font: 600 12.5px var(--sans); fill: var(--ink); }
+  svg.cmap .e path { fill: none; stroke: #9aa3b5; stroke-width: 1.6; }
+  svg.cmap .e text { font: 11px var(--sans); fill: #4a5161; paint-order: stroke; stroke: #fcfbf8; stroke-width: 4px; }
+  svg.cmap .n { cursor: pointer; }
+  svg.cmap .dim { opacity: .15; }
+  svg.cmap .hot path { stroke: var(--primary); stroke-width: 2.4; }
+  .mapwrap { overflow-x: auto; }
+  .maphint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+  /* comparison */
+  .scroll-x { overflow-x: auto; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  table.cmp th, table.cmp td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid var(--line); }
+  table.cmp th { background: var(--bg); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  table.cmp td.lbl { font-weight: 600; }
+  /* evidence */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .stat { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .stat h4 { margin: 0 0 8px; font-size: 14.5px; line-height: 1.35; }
+  .bar-row { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 10px; font-size: 13px; margin: 6px 0; }
+  .bar-row .track { height: 12px; background: var(--bg); border-radius: 6px; overflow: hidden; }
+  .bar-row .fill { height: 100%; border-radius: 6px; background: var(--primary); }
+  .bar-row:nth-of-type(even) .fill { background: #9fb3dc; }
+  .bar-row .val { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stat .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .badge { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: 4px; }
+  .badge.ok { color: var(--ok); background: var(--ok-soft); }
+  .badge.no { color: var(--warn); background: var(--warn-soft); }
+  /* bullets */
+  ul.bullets { margin: 0; padding-left: 22px; }
+  ul.bullets > li { margin: 0 0 12px; padding-left: 4px; }
+  ul.bullets > li::marker { color: var(--primary); }
+  ul.bullets > li > b { font-size: 16px; }
+  ul.bullets > li > p { margin: 3px 0 0; color: #3b4150; font-size: 15px; }
+  /* hub */
+  .hub { display: grid; grid-template-columns: 1fr 210px 1fr; gap: 10px 20px; align-items: center; }
+  .hub .center { grid-column: 2; align-self: center; background: var(--primary); color: #fff; font-weight: 600; text-align: center; border-radius: 50%; aspect-ratio: 1; display: grid; place-items: center; padding: 20px; font-size: 14.5px; }
+  .hub .spoke { border: 1px solid var(--line); border-radius: 8px; padding: 9px 13px; font-size: 14px; background: #fff; }
+  .hub .spoke b { display: block; font-size: 14.5px; }
+  .hub .spoke.l { grid-column: 1; text-align: right; border-right: 3px solid var(--primary); }
+  .hub .spoke.r { grid-column: 3; border-left: 3px solid var(--primary); }
+  /* callout */
+  .callout { border-radius: 10px; padding: 13px 18px; font-size: 15px; border-left: 5px solid; }
+  .callout b { display: block; margin-bottom: 2px; }
+  .callout.caution { background: var(--warn-soft); border-color: var(--warn); }
+  .callout.open_question { background: var(--purple-soft); border-color: var(--purple); }
+  .callout.key_point { background: var(--primary-soft); border-color: var(--primary); }
+  .callout .k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
+
+  /* text view */
+  #view-text { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 20px 44px 32px; margin-top: 28px; }
+  #view-text h2 { font: 700 26px/1.25 var(--serif); margin: 36px 0 8px; scroll-margin-top: 64px; }
+  #view-text h3 { font-size: 19px; margin: 26px 0 4px; }
+  #view-text p { margin: 10px 0; font-family: var(--serif); font-size: 18px; line-height: 1.7; }
+  #view-text ul { margin: 8px 0; padding-left: 24px; font-family: var(--serif); font-size: 18px; line-height: 1.7; }
+  body[data-view="visual"] #view-text, body[data-view="text"] #view-visual { display: none; }
+  .text p b { font-family: var(--sans); }
+  .text p, .text ul { margin: 8px 0; }
+  .text ul { padding-left: 20px; }
+
+  /* references */
+  #references { margin-top: 60px; scroll-margin-top: 64px; }
+  #references h2 { font: 700 26px/1.25 var(--serif); margin: 0 0 4px; }
+  #references .sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  ol.refs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  ol.refs li { display: grid; grid-template-columns: 34px 1fr; gap: 6px; padding: 8px 10px; border-radius: 8px; font-size: 15px; scroll-margin-top: 72px; }
+  ol.refs li:target, ol.refs li.flash { background: var(--primary-soft); }
+  ol.refs .num { font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; }
+  ol.refs .host { display: block; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+
+  footer.foot { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; max-width: 720px; }
+  footer.foot p { margin: 6px 0; }
+
+  @media (max-width: 980px) {
+    .wrap { grid-template-columns: 1fr; gap: 0; padding: 0 18px 60px; }
+    main { grid-column: 1; }
+    aside.toc { position: static; max-height: none; overflow: visible; padding: 18px 0 0; }
+    details.mobile-toc { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; }
+    details.mobile-toc summary { cursor: pointer; font-weight: 600; font-size: 14.5px; }
+    .bar-in { padding: 8px 18px; }
+    h1.title { font-size: 28px; }
+    #view-text { padding: 12px 20px 24px; }
+    .hub { grid-template-columns: 1fr; }
+    .hub .center { grid-column: 1; width: 190px; margin: 0 auto 4px; }
+    .hub .center, .hub .spoke { grid-row: auto !important; }
+    .hub .spoke.l, .hub .spoke.r { grid-column: 1; text-align: left; border-right: 1px solid var(--line); border-left: 3px solid var(--primary); }
+    .step::after { display: none; }
+    svg.cmap { min-width: 560px; }
+  }
+  @media print {
+    .bar, aside.toc, details.orig summary, .maphint { display: none !important; }
+    body { background: #fff; }
+    .wrap { display: block; padding: 0; }
+    .block { break-inside: avoid; }
+    details.orig { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .flash { animation: none; } }
+</style>
+</head>
+<body data-view="visual">
+<div class="bar"><div class="bar-in">
+  <span class="brand">STORM</span><span class="spacer"></span>
+  <div class="seg" role="group" aria-label="Version">
+    <button id="b-visual" aria-pressed="true">Visual</button><button id="b-text" aria-pressed="false">Text</button>
+  </div>
+</div></div>
+<div class="wrap">
+  <aside class="toc" id="toc"></aside>
+  <main>
+    <div class="eyebrow">Research article</div>
+    <h1 class="title" id="title"></h1>
+    <p class="deck" id="deck"></p>
+    <div class="meta" id="meta"></div>
+    <details class="asked"><summary>The question this answers</summary><p id="asked"></p></details>
+    <div id="view-visual"></div>
+    <div id="view-text"></div>
+    <section id="references"><h2>References</h2><p class="sub">Every source the article cites, in the order the article numbers them.</p><ol class="refs" id="refs"></ol></section>
+    <footer class="foot" id="foot"></footer>
+  </main>
+</div>
+<script>
+__DAGRE__
+</script>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const SRC = DATA.sources;
+const LABEL = { lead: "Summary", flowchart: "Flowchart", tree: "Tree", concept_map: "Concept map", comparison: "Comparison", evidence: "Evidence", bullets: "Bullets", hub: "Hub", callout: "Callout", text: "Text" };
+const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
+const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+const cite = (n) => SRC[n] ? `<a class="cite" href="#ref-${n}" title="[${n}] ${esc(SRC[n].title)} (${esc(host(SRC[n].url))})">${n}</a>` : "";
+const cites = (list) => (list || []).map(cite).join("");
+
+function markdown(text) {
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\[(\d+)\]/g, (_, n) => cite(n));
+  const out = []; let list = [];
+  const flush = () => { if (list.length) out.push(`<ul>${list.join("")}</ul>`); list = []; };
+  for (const line of text.split("\n")) {
+    if (/^\s*([-*]|\d+\.) /.test(line)) { list.push(`<li>${inline(line.replace(/^\s*([-*]|\d+\.) /, ""))}</li>`); continue; }
+    flush();
+    if (/^#+ /.test(line)) out.push(`<p><b>${inline(line.replace(/^#+ /, ""))}</b></p>`);
+    else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  flush();
+  return out.join("");
+}
+
+// ---- one renderer per format
+const R = {
+  lead: (d) => `<p class="answer">${esc(d.answer)}</p><div class="takes">${(d.takeaways || []).map((t, i) =>
+    `<div class="take"><span class="n">${i + 1}</span><span>${esc(t.text)} ${cites(t.cites)}</span></div>`).join("")}</div>`,
+  flowchart: (d) => `<div class="flow">${(d.steps || []).map((s) =>
+    `<div class="step${s.decision ? " decision" : ""}"><b>${esc(s.title)}</b>${esc(s.text)} ${cites(s.cites)}</div>`).join("")}</div>`,
+  tree: (d) => `<div class="tree-viz"><div class="root">${esc(d.root)}</div><div class="branches">${(d.branches || []).map((b) =>
+    `<div class="branch"><span class="blabel">${esc(b.label)}</span><div class="kids">${(b.children || []).map((k) =>
+      `<div class="kid"><b>${esc(k.label)}</b>${k.note ? ` <span class="note">· ${esc(k.note)}</span>` : ""} ${cites(k.cites)}</div>`).join("")}</div></div>`).join("")}</div></div>`,
+  comparison: (d) => `<div class="scroll-x"><table class="cmp"><thead><tr><th></th>${(d.columns || []).map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${(d.rows || []).map((r) =>
+    `<tr><td class="lbl">${esc(r.label)} ${cites(r.cites)}</td>${(r.cells || []).map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`,
+  evidence: (d) => `<div class="stats">${(d.findings || []).map((f) => {
+    const max = Math.max(...f.series.map((s) => Math.abs(Number(s.value)) || 0)) || 1;
+    return `<div class="stat"><h4>${esc(f.title)}</h4>${f.series.map((s) =>
+      `<div class="bar-row"><span>${esc(s.label)}</span><div class="track"><div class="fill" style="width:${(Math.abs(Number(s.value)) / max) * 100}%"></div></div><span class="val">${esc(s.value)}${s.unit && !String(s.unit).startsWith("%") ? " " : ""}${esc(s.unit)}</span></div>`).join("")}
+      <div class="note">${esc(f.note || "")} ${f.cite ? cite(f.cite) : ""}<span class="badge ${f.verified ? "ok" : "no"}" title="${f.verified ? "These numbers were found in the cited page's text." : "These numbers are in the article but could not be confirmed in the cited page's text."}">${f.verified ? "found in source" : "not confirmed in source"}</span></div></div>`;
+  }).join("")}</div>`,
+  bullets: (d) => `<ul class="bullets">${(d.items || []).map((c) => `<li><b>${esc(c.title)}</b><p>${esc(c.text)} ${cites(c.cites)}</p></li>`).join("")}</ul>`,
+  hub: (d) => {
+    const spokes = d.spokes || [], half = Math.ceil(spokes.length / 2);
+    return `<div class="hub"><div class="center" style="grid-row:1 / span ${Math.max(half, 1)}">${esc(d.center)}</div>${spokes.map((s, i) =>
+      `<div class="spoke ${i < half ? "l" : "r"}" style="grid-row:${(i < half ? i : i - half) + 1}"><b>${esc(s.label)}</b>${esc(s.text)} ${cites(s.cites)}</div>`).join("")}</div>`;
+  },
+  callout: (d) => `<div class="callout ${esc(d.kind || "key_point")}"><span class="k">${esc((d.kind || "key_point").replace("_", " "))}</span><b>${esc(d.title)}</b>${esc(d.text)} ${cites(d.cites)}</div>`,
+  concept_map: (d, id) => `<div class="mapwrap"><svg class="cmap" id="${id}" role="img" aria-label="Concept map: ${esc((d.nodes || []).map((n) => n.label).join(", "))}"></svg></div><p class="maphint">Click an idea to follow its connections; click it again to clear.</p>`,
+  text: (_, __, original) => `<div class="text">${markdown(original)}</div>`,
+};
+
+// ---- concept maps: laid out in the browser by dagre (layered drawing, few crossings)
+const CHAR_W = 6.4, LINE_H = 14;
+function wrapText(label, max, most) {
+  const lines = [""];
+  String(label).split(" ").forEach((w) => {
+    if ((lines[lines.length - 1] + " " + w).trim().length > max) lines.push(w);
+    else lines[lines.length - 1] = (lines[lines.length - 1] + " " + w).trim();
+  });
+  return lines.slice(0, most);
+}
+function smoothPath(p) {
+  if (p.length < 3) return `M${p[0].x},${p[0].y} L${p[p.length - 1].x},${p[p.length - 1].y}`;
+  let d = `M${p[0].x},${p[0].y}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const a = p[i], b = p[i + 1], last = i === p.length - 2;
+    d += ` Q${a.x},${a.y} ${last ? b.x : (a.x + b.x) / 2},${last ? b.y : (a.y + b.y) / 2}`;
+  }
+  return d;
+}
+function drawMap(svg, d) {
+  const ids = new Set((d.nodes || []).map((n) => n.id));
+  const edges = (d.edges || []).filter((e) => ids.has(e.from) && ids.has(e.to) && e.from !== e.to);
+  const g = new dagre.graphlib.Graph({ multigraph: true });
+  g.setGraph({ rankdir: "TB", nodesep: 36, edgesep: 24, ranksep: 34, marginx: 16, marginy: 16 });
+  d.nodes.forEach((n) => { const lines = wrapText(n.label, 24, 3); g.setNode(n.id, { lines, width: 176, height: 24 + lines.length * LINE_H }); });
+  edges.forEach((e, i) => { const lines = wrapText(e.label, 22, 3); g.setEdge(e.from, e.to, { e, lines, width: Math.max(...lines.map((l) => l.length)) * CHAR_W + 8, height: lines.length * 13 + 4, labelpos: "c" }, `e${i}`); });
+  dagre.layout(g);
+  const { width, height } = g.graph();
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.style.maxWidth = `${Math.max(width, 480)}px`;
+  let html = `<defs><marker id="a-${svg.id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9aa3b5"/></marker></defs>`;
+  g.edges().forEach((ref) => {
+    const edge = g.edge(ref), e = edge.e;
+    html += `<g class="e" data-f="${esc(e.from)}" data-t="${esc(e.to)}"><title>${esc(e.label)}${e.cite && SRC[e.cite] ? ` [${e.cite}] ${esc(SRC[e.cite].title)}` : ""}</title><path d="${smoothPath(edge.points)}" marker-end="url(#a-${svg.id})"/>${edge.lines.map((l, i) =>
+      `<text x="${edge.x}" y="${edge.y + 4 + (i - (edge.lines.length - 1) / 2) * 13}" text-anchor="middle">${esc(l)}</text>`).join("")}</g>`;
+  });
+  g.nodes().forEach((id) => {
+    const n = g.node(id);
+    html += `<g class="n" data-id="${esc(id)}"><rect x="${n.x - n.width / 2}" y="${n.y - n.height / 2}" width="${n.width}" height="${n.height}" rx="9"/>${n.lines.map((l, i) =>
+      `<text x="${n.x}" y="${n.y + 4.5 + (i - (n.lines.length - 1) / 2) * LINE_H}" text-anchor="middle">${esc(l)}</text>`).join("")}</g>`;
+  });
+  svg.innerHTML = html;
+  let focus = null;
+  svg.querySelectorAll(".n").forEach((node) => node.addEventListener("click", () => {
+    focus = focus === node.dataset.id ? null : node.dataset.id;
+    const linked = new Set([focus]);
+    svg.querySelectorAll(".e").forEach((e) => {
+      const on = !focus || e.dataset.f === focus || e.dataset.t === focus;
+      if (focus && on) { linked.add(e.dataset.f); linked.add(e.dataset.t); }
+      e.classList.toggle("dim", !on); e.classList.toggle("hot", !!focus && on);
+    });
+    svg.querySelectorAll(".n").forEach((n) => n.classList.toggle("dim", !!focus && !linked.has(n.dataset.id)));
+  }));
+}
+
+// ---- the page
+const parts = (s) => s.blocks.map((b, bi) => ({ title: b.subsection, id: `s${s.index}-b${bi}`, format: b.format }));
+DATA.sections.forEach((s, i) => { s.index = i; });
+document.getElementById("title").textContent = DATA.title;
+const lead = DATA.sections.flatMap((s) => s.blocks).find((b) => b.format === "lead");
+document.getElementById("deck").textContent = DATA.deck || (lead ? lead.data.answer : "");
+document.getElementById("asked").textContent = DATA.topic;
+document.getElementById("meta").innerHTML = [`Published ${esc(DATA.published)}`, `${DATA.sections.length} sections`, `${Object.keys(SRC).length} sources`, `Drawn with ${esc(DATA.model)}`].map((t) => `<span>${t}</span>`).join("");
+
+let maps = 0;
+document.getElementById("view-visual").innerHTML = DATA.sections.map((s) =>
+  `<section class="sec" id="s${s.index}" data-sec="${s.index}"><h2>${esc(s.title)}</h2>${s.gist && s.gist !== DATA.deck ? `<p class="gist">${esc(s.gist)}</p>` : ""}${s.blocks.map((b, bi) => {
+    const id = `s${s.index}-b${bi}`;
+    const viz = (R[b.format] || (() => ""))(b.data, `map-${maps++}`, b.original);
+    const single = s.blocks.length === 1 && b.subsection === "Introduction";
+    const head = b.format === "text" ? "" : `<div class="bhead">${single ? "" : `<h3>${esc(b.subsection)}</h3>`}<span class="fmt" title="${esc(b.why)}">${LABEL[b.format] || b.format}</span></div>`;
+    const orig = b.format !== "text" && b.original ? `<details class="orig"><summary>Show the original text</summary><div class="text">${markdown(b.original)}</div></details>` : "";
+    return `<div class="block" id="${id}">${head || `<div class="bhead"><h3>${esc(b.subsection)}</h3></div>`}<div class="viz">${viz}</div>${orig}</div>`;
+  }).join("")}</section>`).join("");
+const mapData = DATA.sections.flatMap((s) => s.blocks).filter((b) => b.format === "concept_map");
+document.querySelectorAll("svg.cmap").forEach((svg, i) => drawMap(svg, mapData[i].data));
+
+document.getElementById("view-text").innerHTML = DATA.sections.map((s) =>
+  `<h2 id="t${s.index}" data-sec="${s.index}">${esc(s.title)}</h2>${s.blocks.map((b, bi) => `${b.subsection === "Introduction" ? "" : `<h3 id="t${s.index}-b${bi}">${esc(b.subsection)}</h3>`}${markdown(b.original)}`).join("")}`).join("");
+
+document.getElementById("refs").innerHTML = Object.keys(SRC).map(Number).sort((a, b) => a - b).map((n) =>
+  `<li id="ref-${n}"><span class="num">${n}</span><span><a href="${esc(SRC[n].url)}" target="_blank" rel="noopener noreferrer">${esc(SRC[n].title)}</a><span class="host">${esc(host(SRC[n].url))}</span></span></li>`).join("");
+document.getElementById("foot").innerHTML = `<p>Researched with STORM (Stanford OVAL's open-source writing system) on Claude, then redrawn as visuals by ${esc(DATA.model)}. Every claim carries the number of the source it came from.</p><p>Numbers marked "found in source" appear in the text of the page they cite; "not confirmed" means they are in the article but not in the text that was kept of that page. Visuals were drawn by a language model: check anything important against the references.</p>`;
+
+// outline: sections open to their parts, every part links to its place in the version being read
+const tocHtml = (view) => {
+  const visual = view === "visual";
+  const target = (si, bi) => (visual ? `s${si}-b${bi}` : `t${si}-b${bi}`);
+  return `<h2>Outline</h2><div class="tools"><button data-tool="expand">Expand all</button><button data-tool="collapse">Collapse all</button></div><ul class="tree">${DATA.sections.map((s) => {
+    const ps = parts(s);
+    const whole = visual ? `s${s.index}` : `t${s.index}`;
+    if (ps.length === 1) return `<li data-sec="${s.index}"><div class="tnode"><span class="dot">•</span><a class="sec" href="#${visual ? ps[0].id : whole}">${esc(s.title)}</a></div></li>`;
+    return `<li data-sec="${s.index}"><div class="tnode"><button class="caret" aria-label="Open ${esc(s.title)}">▶</button><a class="sec" href="#${whole}">${esc(s.title)}</a></div><ul>${ps.map((p, bi) =>
+      `<li><div class="tnode"><span class="dot">•</span><a href="#${p.title === "Introduction" && !visual ? whole : target(s.index, bi)}">${esc(p.title)}</a>${visual ? `<span class="ftag">${LABEL[p.format] || p.format}</span>` : ""}</div></li>`).join("")}</ul></li>`;
+  }).join("")}</ul>`;
+};
+const toc = document.getElementById("toc");
+const open = (li, on) => li.classList.toggle("open", on);
+const drawToc = (view) => { toc.innerHTML = tocHtml(view); };
+toc.addEventListener("click", (e) => {
+  const c = e.target.closest(".caret"); if (c) { open(c.closest("li")); return; }
+  const t = e.target.closest("[data-tool]");
+  if (t) toc.querySelectorAll(".tree > li").forEach((li) => open(li, t.dataset.tool === "expand"));
+});
+drawToc("visual");
+
+// small screens: the outline folds into a card above the article
+const mq = matchMedia("(max-width: 980px)");
+const placeToc = () => {
+  const holder = document.querySelector("details.mobile-toc");
+  if (mq.matches && !holder) {
+    const d = document.createElement("details"); d.className = "mobile-toc"; d.innerHTML = "<summary>Outline</summary>";
+    toc.parentNode.replaceChild(d, toc); d.appendChild(toc);
+  } else if (!mq.matches && holder) { holder.parentNode.replaceChild(toc, holder); }
+};
+mq.addEventListener("change", placeToc); placeToc();
+
+// follow the reader: the section in view is highlighted and opened in the outline
+const spy = new IntersectionObserver((entries) => {
+  entries.forEach((en) => { if (en.isIntersecting) {
+    const sec = en.target.dataset.sec;
+    toc.querySelectorAll(".tree > li").forEach((li) => li.classList.toggle("active", li.dataset.sec === sec));
+    const li = toc.querySelector(`.tree > li[data-sec="${sec}"]`);
+    if (li && li.querySelector(":scope > ul")) open(li, true);
+  } });
+}, { rootMargin: "-20% 0px -70% 0px" });
+document.querySelectorAll("section.sec[data-sec], #view-text h2[data-sec]").forEach((h) => spy.observe(h));
+
+// the version switch
+const setView = (v) => {
+  document.body.dataset.view = v;
+  document.getElementById("b-visual").setAttribute("aria-pressed", v === "visual");
+  document.getElementById("b-text").setAttribute("aria-pressed", v === "text");
+  drawToc(v);
+};
+document.getElementById("b-visual").onclick = () => setView("visual");
+document.getElementById("b-text").onclick = () => setView("text");
+
+// links scroll smoothly and flash their target; a citation jumps to its reference
+document.addEventListener("click", (e) => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a) return;
+  const target = document.getElementById(a.getAttribute("href").slice(1));
+  if (!target) return;
+  e.preventDefault();
+  target.scrollIntoView({ behavior: "smooth", block: "start" });
+  history.replaceState(null, "", a.getAttribute("href"));
+  target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash");
+});
+</script>
+</body>
+</html>
