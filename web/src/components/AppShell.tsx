@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { ACTIVE, type SessionSummary } from '../../shared/types.ts';
 import { useSessionList } from '../api.ts';
 import { navigate, timeAgo } from '../route.ts';
+import NetworkStatus from './NetworkStatus.tsx';
 import { STATUS_COLOR, STATUS_LABEL } from '../theme.ts';
 
 const WIDTH = 288;
@@ -22,6 +23,7 @@ export default function AppShell({ active, children }: { active: string; childre
   return (
     <SidebarToggle.Provider value={wide ? null : () => setOpen(true)}>
       <Box sx={{ height: '100vh', display: 'flex' }}>
+        <NetworkStatus />
         {wide ? (
           <Sidebar active={active} />
         ) : (
@@ -94,7 +96,11 @@ function Sidebar({ active }: { active: string }) {
             {error}
           </Typography>
         )}
-        {sessions === null && !error && <CircularProgress size={18} sx={{ m: 1 }} />}
+        {sessions === null && !error && (
+          <Typography variant="body2" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1 }}>
+            <CircularProgress size={16} /> Loading sessions…
+          </Typography>
+        )}
         {sessions?.map((s) => (
           <SessionItem key={s.id} session={s} selected={s.id === active} progress={progress[s.id]} />
         ))}

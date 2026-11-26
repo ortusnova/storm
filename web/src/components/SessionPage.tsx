@@ -14,7 +14,7 @@ import {
 import { useState } from 'react';
 import { totalTokens } from '../../shared/reducer.ts';
 import type { Snapshot, Usage } from '../../shared/types.ts';
-import { api, useSession } from '../api.ts';
+import { api, useAction, useSession } from '../api.ts';
 import { navigate } from '../route.ts';
 import ArticleSession from './ArticleSession.tsx';
 import RoundTable from './RoundTable.tsx';
@@ -35,8 +35,9 @@ export default function SessionPage({ id }: { id: string }) {
   }
   if (!state) {
     return (
-      <Box sx={{ p: 4 }}>
+      <Box sx={{ p: 4, display: 'flex', alignItems: 'center', gap: 1.5, color: 'text.secondary' }}>
         <CircularProgress size={24} />
+        <Typography>Loading session…</Typography>
       </Box>
     );
   }
@@ -77,10 +78,11 @@ export default function SessionPage({ id }: { id: string }) {
 }
 
 function DeleteButton({ snapshot }: { snapshot: Snapshot }) {
+  const { pending, run } = useAction();
   const remove = async () => {
     if (!window.confirm(`Delete “${snapshot.topic.slice(0, 80)}” and everything it found?`)) return;
     try {
-      await api.remove(snapshot.id);
+      await run('delete', () => api.remove(snapshot.id));
       navigate('/');
     } catch (e) {
       window.alert((e as Error).message);
@@ -90,10 +92,10 @@ function DeleteButton({ snapshot }: { snapshot: Snapshot }) {
     <IconButton
       size="small"
       onClick={remove}
-      disabled={snapshot.job !== null}
+      disabled={snapshot.job !== null || pending !== null}
       title={snapshot.job ? 'Stop the running job to delete' : 'Delete session'}
     >
-      <DeleteOutlinedIcon fontSize="small" />
+      {pending ? <CircularProgress size={18} /> : <DeleteOutlinedIcon fontSize="small" />}
     </IconButton>
   );
 }
@@ -115,7 +117,8 @@ function UsageLabel({ usage }: { usage: Usage }) {
 
 /** What went wrong last, and how to continue. */
 function Problem({ snapshot }: { snapshot: Snapshot }) {
-  const [busy, setBusy] = useState(false);
+  const { pending, run } = useAction();
+  const busy = pending !== null;
   const [error, setError] = useState<string | null>(null);
   const warning = snapshot.warning ? (
     <Alert severity="warning">
@@ -125,14 +128,11 @@ function Problem({ snapshot }: { snapshot: Snapshot }) {
   if (snapshot.job) return warning ? <Stack sx={{ px: 2, pt: 1 }}>{warning}</Stack> : null;
 
   const resume = async () => {
-    setBusy(true);
     setError(null);
     try {
-      await api.resume(snapshot.id);
+      await run('resume', () => api.resume(snapshot.id));
     } catch (e) {
       setError((e as Error).message);
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -140,7 +140,13 @@ function Problem({ snapshot }: { snapshot: Snapshot }) {
   const canResume = snapshot.mode === 'storm' ? snapshot.phase !== 'done' : !warmedUp;
   const resumeLabel = snapshot.mode === 'storm' ? 'Resume the run' : 'Run the warm start again';
   const action = canResume ? (
-    <Button color="inherit" size="small" onClick={resume} disabled={busy}>
+    <Button
+      color="inherit"
+      size="small"
+      onClick={resume}
+      disabled={busy}
+      startIcon={busy ? <CircularProgress size={14} color="inherit" /> : undefined}
+    >
       {resumeLabel}
     </Button>
   ) : undefined;

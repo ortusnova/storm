@@ -3,7 +3,7 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import { Alert, Box, Button, CircularProgress, MenuItem, Select, Stack, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import type { CoStormSnapshot, Progress } from '../../shared/types.ts';
-import { api, reportUrl } from '../api.ts';
+import { api, reportUrl, useAction } from '../api.ts';
 import { timeAgo } from '../route.ts';
 import Markdown from './Markdown.tsx';
 
@@ -19,9 +19,10 @@ export default function ReportView({
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState<number | 'latest'>('latest');
   const [old, setOld] = useState<string | null>(null);
+  const { pending, run } = useAction();
   const report = snapshot.report;
   const writing = snapshot.job?.op === 'report';
-  const busy = snapshot.job !== null;
+  const busy = snapshot.job !== null || pending !== null;
   const warmedUp = snapshot.turnCount > 0;
 
   useEffect(() => {
@@ -40,7 +41,7 @@ export default function ReportView({
   const write = async () => {
     setError(null);
     try {
-      await api.report(snapshot.id);
+      await run('report', () => api.report(snapshot.id));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -55,7 +56,7 @@ export default function ReportView({
         <Button
           size="small"
           variant={report ? 'outlined' : 'contained'}
-          startIcon={writing ? <CircularProgress size={14} /> : <RefreshIcon />}
+          startIcon={writing || pending ? <CircularProgress size={14} /> : <RefreshIcon />}
           onClick={write}
           disabled={busy || !warmedUp}
         >
@@ -110,7 +111,13 @@ export default function ReportView({
                 }`
               : `Earlier version, written at turn ${version}`}
           </Typography>
-          <Markdown text={version === 'latest' ? report.markdown : (old ?? '')} sources={snapshot.sources} onShowSource={onShowSource} />
+          {version !== 'latest' && old === null && !error ? (
+            <Typography color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <CircularProgress size={16} /> Loading that version…
+            </Typography>
+          ) : (
+            <Markdown text={version === 'latest' ? report.markdown : (old ?? '')} sources={snapshot.sources} onShowSource={onShowSource} />
+          )}
         </>
       )}
     </Box>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from 'react';
 import { initialState, reduce, type SessionState } from '../shared/reducer.ts';
 import type {
   Config,
@@ -22,12 +22,85 @@ export class ApiError extends Error {
   }
 }
 
+// --------------------------------------------------------------------------- waiting for the server
+
+/** How many requests are in flight, and whether any is waiting for a server that is not answering. */
+interface Network {
+  pending: number;
+  waiting: boolean;
+}
+
+let network: Network = { pending: 0, waiting: false };
+let retrying = 0;
+let inFlight = 0;
+const listeners = new Set<() => void>();
+
+function publish() {
+  network = { pending: inFlight, waiting: retrying > 0 };
+  listeners.forEach((listener) => listener());
+}
+
+export function useNetwork(): Network {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => network,
+  );
+}
+
+/** The server takes about ten seconds to start, and a reload in dev takes as long again. */
+const WAIT_FOR_SERVER_MS = 60_000;
+const SERVER_DOWN = 'Cannot reach the server. It may be stopped or still starting.';
+
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+/**
+ * A call to the API. While the server is not answering (connection refused, or the dev proxy's 502),
+ * reads are retried for up to a minute instead of failing; `useNetwork` tells the page that it is waiting.
+ * A write is only retried on a 502, which says the request never reached the server.
+ */
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const isRead = method === 'GET' || method === 'DELETE';
+  const started = Date.now();
+  let delay = 400;
+  let waited = false;
+  inFlight += 1;
+  publish();
+  try {
+    for (;;) {
+      let res: Response | null = null;
+      try {
+        res = await fetch(`/api${path}`, {
+          method,
+          headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+      } catch {
+        // No answer at all; for a write we cannot tell whether it arrived.
+      }
+      const down = res ? res.status === 502 || (isRead && (res.status === 503 || res.status === 504)) : isRead;
+      if (res && !down) return await parse<T>(res);
+      if (!down || Date.now() - started + delay > WAIT_FOR_SERVER_MS) {
+        throw new ApiError(res?.status ?? 0, { detail: SERVER_DOWN });
+      }
+      if (!waited) {
+        waited = true;
+        retrying += 1;
+        publish();
+      }
+      await sleep(delay);
+      delay = Math.min(delay * 1.5, 3000);
+    }
+  } finally {
+    if (waited) retrying -= 1;
+    inFlight -= 1;
+    publish();
+  }
+}
+
+async function parse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let payload: { detail?: string } = {};
     try {
@@ -39,6 +112,20 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** Runs an action and says which one is in flight, for the spinner on its button. */
+export function useAction() {
+  const [pending, setPending] = useState<string | null>(null);
+  const run = useCallback(async <T,>(key: string, action: () => Promise<T>): Promise<T> => {
+    setPending(key);
+    try {
+      return await action();
+    } finally {
+      setPending(null);
+    }
+  }, []);
+  return { pending, run };
 }
 
 export const api = {
@@ -102,6 +189,7 @@ export function useSession(id: string) {
   useEffect(() => {
     let source: EventSource | null = null;
     let cancelled = false;
+    let retry: number | undefined;
     api
       .session(id)
       .then((snapshot) => {
@@ -110,7 +198,14 @@ export function useSession(id: string) {
         dispatch({ kind: 'init', snapshot });
         source = new EventSource(`/api/sessions/${id}/events?after=${snapshot.seq}`);
         source.onopen = () => setConnected(true);
-        source.onerror = () => setConnected(false);
+        source.onerror = () => {
+          setConnected(false);
+          // A browser retries a dropped stream, but gives up on a bad answer such as the dev proxy's 502.
+          if (source?.readyState === EventSource.CLOSED && !cancelled) {
+            source.close();
+            retry = window.setTimeout(reload, 2000);
+          }
+        };
         for (const type of SESSION_EVENTS) {
           source.addEventListener(type, (e) => {
             const message = e as MessageEvent<string>;
@@ -124,9 +219,10 @@ export function useSession(id: string) {
       .catch((e: Error) => !cancelled && setError(e.message));
     return () => {
       cancelled = true;
+      window.clearTimeout(retry);
       source?.close();
     };
-  }, [id, generation]);
+  }, [id, generation, reload]);
 
   useEffect(() => {
     if (state?.stale) reload();
@@ -142,28 +238,60 @@ export function useSessionList() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api
-      .sessions()
-      .then(setSessions)
-      .catch((e: Error) => setError(e.message));
-    const source = new EventSource('/api/events');
-    source.addEventListener('session', (e) => {
-      const summary = JSON.parse((e as MessageEvent<string>).data) as SessionSummary;
-      setSessions((list) => {
-        const rest = (list ?? []).filter((s) => s.id !== summary.id);
-        return [summary, ...rest];
+    let source: EventSource | null = null;
+    let retry: number | undefined;
+    let closed = false;
+    let dropped = false;
+
+    const load = () =>
+      api
+        .sessions()
+        .then((list) => {
+          setSessions(list);
+          setError(null);
+        })
+        .catch((e: Error) => setError(e.message));
+
+    const connect = () => {
+      const stream = new EventSource('/api/events');
+      source = stream;
+      stream.onopen = () => {
+        // Events were missed while it was down (a restarted server forgets them): read the list again.
+        if (dropped) void load();
+        dropped = false;
+      };
+      stream.onerror = () => {
+        dropped = true;
+        if (stream.readyState === EventSource.CLOSED && !closed) {
+          stream.close();
+          retry = window.setTimeout(connect, 2000);
+        }
+      };
+      stream.addEventListener('session', (e) => {
+        const summary = JSON.parse((e as MessageEvent<string>).data) as SessionSummary;
+        setSessions((list) => {
+          const rest = (list ?? []).filter((s) => s.id !== summary.id);
+          return [summary, ...rest];
+        });
+        if (!summary.job) setProgress((p) => ({ ...p, [summary.id]: '' }));
       });
-      if (!summary.job) setProgress((p) => ({ ...p, [summary.id]: '' }));
-    });
-    source.addEventListener('progress', (e) => {
-      const { id, text } = JSON.parse((e as MessageEvent<string>).data) as { id: string; text: string };
-      setProgress((p) => ({ ...p, [id]: text }));
-    });
-    source.addEventListener('deleted', (e) => {
-      const { id } = JSON.parse((e as MessageEvent<string>).data) as { id: string };
-      setSessions((list) => (list ?? []).filter((s) => s.id !== id));
-    });
-    return () => source.close();
+      stream.addEventListener('progress', (e) => {
+        const { id, text } = JSON.parse((e as MessageEvent<string>).data) as { id: string; text: string };
+        setProgress((p) => ({ ...p, [id]: text }));
+      });
+      stream.addEventListener('deleted', (e) => {
+        const { id } = JSON.parse((e as MessageEvent<string>).data) as { id: string };
+        setSessions((list) => (list ?? []).filter((s) => s.id !== id));
+      });
+    };
+
+    void load();
+    connect();
+    return () => {
+      closed = true;
+      window.clearTimeout(retry);
+      source?.close();
+    };
   }, []);
 
   return { sessions, progress, error };

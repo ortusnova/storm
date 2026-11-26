@@ -29,7 +29,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { nodesCiting } from '../../shared/reducer.ts';
 import type { CoStormSnapshot, Progress, Turn } from '../../shared/types.ts';
-import { api, ApiError } from '../api.ts';
+import { api, ApiError, useAction } from '../api.ts';
 import { speakerColor } from '../theme.ts';
 import Markdown from './Markdown.tsx';
 import MindMap from './MindMap.tsx';
@@ -319,20 +319,22 @@ function Composer({ snapshot }: { snapshot: CoStormSnapshot }) {
   const [text, setText] = useState('');
   const [turns, setTurns] = useState(3);
   const [error, setError] = useState<string | null>(null);
-  const busy = snapshot.job !== null;
+  const { pending, run: track } = useAction();
+  const busy = snapshot.job !== null || pending !== null;
   const warmedUp = snapshot.turnCount > 0;
+  const spinner = (key: string, icon: React.ReactNode) => (pending === key ? <CircularProgress size={16} color="inherit" /> : icon);
 
-  const run = async (action: () => Promise<unknown>, clear = false) => {
+  const run = async (key: string, action: () => Promise<unknown>, clear = false) => {
     setError(null);
     try {
-      await action();
+      await track(key, action);
       if (clear) setText('');
     } catch (e) {
       setError(e instanceof ApiError && e.status === 409 ? `Busy with ${e.body.job?.op ?? 'another job'}.` : (e as Error).message);
     }
   };
 
-  const send = () => text.trim() && run(() => api.message(snapshot.id, text), true);
+  const send = () => text.trim() && run('send', () => api.message(snapshot.id, text), true);
 
   return (
     <Box sx={{ borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper', px: { xs: 1.5, md: 3 }, py: 1.5 }}>
@@ -359,7 +361,7 @@ function Composer({ snapshot }: { snapshot: CoStormSnapshot }) {
               }
             }}
           />
-          <Button variant="contained" onClick={send} disabled={busy || !warmedUp || !text.trim()} endIcon={<SendIcon />}>
+          <Button variant="contained" onClick={send} disabled={busy || !warmedUp || !text.trim()} endIcon={spinner('send', <SendIcon />)}>
             Send
           </Button>
         </Stack>
@@ -367,14 +369,14 @@ function Composer({ snapshot }: { snapshot: CoStormSnapshot }) {
           <Button
             size="small"
             variant="outlined"
-            startIcon={<SkipNextIcon />}
+            startIcon={spinner('step', <SkipNextIcon />)}
             disabled={busy || !warmedUp}
-            onClick={() => run(() => api.step(snapshot.id))}
+            onClick={() => run('step', () => api.step(snapshot.id))}
           >
             Next turn
           </Button>
           <ButtonGroup size="small" variant="outlined" disabled={busy || !warmedUp}>
-            <Button startIcon={<PlayArrowIcon />} onClick={() => run(() => api.autoplay(snapshot.id, turns))}>
+            <Button startIcon={spinner('autoplay', <PlayArrowIcon />)} onClick={() => run('autoplay', () => api.autoplay(snapshot.id, turns))}>
               Autoplay
             </Button>
             <Select
@@ -395,9 +397,9 @@ function Composer({ snapshot }: { snapshot: CoStormSnapshot }) {
             <Button
               size="small"
               color="warning"
-              startIcon={<StopIcon />}
-              disabled={snapshot.status === 'stopping'}
-              onClick={() => run(() => api.stop(snapshot.id))}
+              startIcon={spinner('stop', <StopIcon />)}
+              disabled={snapshot.status === 'stopping' || pending === 'stop'}
+              onClick={() => run('stop', () => api.stop(snapshot.id))}
             >
               {snapshot.status === 'stopping' ? 'Stopping after this turn…' : 'Stop'}
             </Button>

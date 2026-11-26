@@ -22,7 +22,7 @@ import {
 } from '@mui/material';
 import { useState } from 'react';
 import type { DialogueTurn, Progress, StormPhase, StormSnapshot } from '../../shared/types.ts';
-import { api, reportUrl } from '../api.ts';
+import { api, reportUrl, useAction } from '../api.ts';
 import Markdown, { headingsOf } from './Markdown.tsx';
 import { SourceList } from './Sources.tsx';
 
@@ -201,6 +201,7 @@ function RunProgress({ snapshot, progress }: { snapshot: StormSnapshot; progress
   const active = STEPS.findIndex((s) => s.phase === snapshot.phase);
   const activeStep = snapshot.phase === 'done' ? STEPS.length : Math.max(0, active);
   const running = snapshot.job !== null;
+  const stopping = useAction();
 
   const live = (phase: StormPhase) => {
     if (phase === 'perspectives' && snapshot.perspectives.length > 0) {
@@ -261,9 +262,9 @@ function RunProgress({ snapshot, progress }: { snapshot: StormSnapshot; progress
             <Button
               size="small"
               color="warning"
-              startIcon={<StopIcon />}
-              disabled={snapshot.status === 'stopping'}
-              onClick={() => api.stop(snapshot.id)}
+              startIcon={stopping.pending ? <CircularProgress size={16} color="inherit" /> : <StopIcon />}
+              disabled={snapshot.status === 'stopping' || stopping.pending !== null}
+              onClick={() => void stopping.run('stop', () => api.stop(snapshot.id)).catch(() => undefined)}
             >
               {snapshot.status === 'stopping' ? 'Stopping after this stage…' : 'Stop'}
             </Button>
