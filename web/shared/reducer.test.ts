@@ -13,6 +13,7 @@ const base = {
   warning: null,
   turnCount: 0,
   hasReport: false,
+  outputStyle: 'article' as const,
   job: null,
   seq: 5,
   usage: {},

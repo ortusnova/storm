@@ -12,6 +12,7 @@ from typing import Callable, Optional
 
 from sqlalchemy import select
 
+from . import providers, visual
 from .anthropic_lm import AnthropicSubscriptionError
 from .anthropic_oauth import OAuthError
 from .core import CredentialError
@@ -19,6 +20,7 @@ from .events import EventBus
 from .search import SearchProblem, SearchUnavailable
 from .store import read
 from .store.llm import LlmRecorder
+from .store.visual import save_visual
 from .store.models import Job, ResearchSession, now, sortable_id
 
 log = logging.getLogger("storm")
@@ -64,6 +66,7 @@ class Session:
                 "experts": row.experts,
                 "perspectives": row.perspectives,
                 "questions": row.questions,
+                "outputStyle": row.output_style,
             }
             self.topic = read.topic_of(db, sid)
 
@@ -96,6 +99,36 @@ class Session:
     def has_turns(self) -> bool:
         with self.database.read() as db:
             return read.turn_count(db, self.id) > 0
+
+    # -- the visual version -----------------------------------------------
+
+    def wants_visual(self) -> bool:
+        return self.option("outputStyle", "article") == "visual"
+
+    def make_visual(self, document_id: int, markdown: str, sources: dict):
+        """Inside a job: the visual version of one document, stored and published."""
+        provider, model = providers.resolve(self.option("strongModel"))
+        spec = f"{provider.id}/{model}"
+        lm = self.recorder.attach(provider.make_lm(model, 6000), "visual_lm", spec)
+        self.progress("visual", "Drawing the visual version")
+        sections = visual.make_visual(
+            lm,
+            self.topic,
+            markdown,
+            sources,
+            progress=lambda done, total: self.progress("visual", f"Drew {done} of {total} sections"),
+            check_stop=self.check_stop,
+        )
+        if not sections:
+            raise Invalid("There is nothing to draw: the document is empty.")
+        with self.database.write() as db:
+            save_visual(db, document_id, sections, spec, self.job["id"] if self.job else None)
+        with self.database.read() as db:
+            self.publish("visual", read.visual(db, document_id))
+
+    def start_visual(self) -> dict:
+        """Make (or redo) the visual version of the finished document."""
+        raise NotImplementedError
 
     # -- events -----------------------------------------------------------
 

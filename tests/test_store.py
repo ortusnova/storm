@@ -149,3 +149,36 @@ def test_renumbering_after_polishing_is_recovered_from_the_text():
     assert renumbering(draft, "# summary\n\nl [2].\n\n# A\n\nx [2] y [1].\n\n# B\n\nchanged.") == {1: 2, 2: 1}
     with pytest.raises(ValueError):  # contradictions are not guessed around
         renumbering(draft, "# A\n\nx [1] y [2].\n\n# B\n\nz [2] [1].")
+
+
+def test_migrating_keeps_the_rows_of_tables_that_cascade_from_a_rebuilt_table(tmp_path):
+    """SQLite rebuilds `session` to add its check constraint; with foreign keys on, dropping the
+    old table deleted every document, turn and job. That wiped a real history once."""
+    import sqlite3
+
+    from alembic import command
+
+    from storm_server.store.db import alembic_config
+
+    path = tmp_path / "old.db"
+    command.upgrade(alembic_config(f"sqlite:///{path}"), "0001")
+    old = sqlite3.connect(path)
+    old.executescript(
+        """
+        insert into model(id, provider, name) values (1, 'p', 'm');
+        insert into session(id, kind, strong_model_id, fast_model_id, search, results_per_query, created_at)
+          values ('s', 'article', 1, 1, 'keenable', 3, 't');
+        insert into job(id, session_id, op, started_at) values ('j', 's', 'run', 't');
+        insert into document(session_id, job_id, kind, stage, markdown, created_at) values ('s', 'j', 'article', 'final', '# a', 't');
+        """
+    )
+    old.commit()
+    old.close()
+
+    Database(path)
+
+    new = sqlite3.connect(path)
+    assert new.execute("select count(*) from document").fetchone()[0] == 1
+    assert new.execute("select count(*) from job").fetchone()[0] == 1
+    assert new.execute("select output_style from session").fetchone()[0] == "article"
+    assert (tmp_path / "old.db.bak-0001-before-0002").exists()

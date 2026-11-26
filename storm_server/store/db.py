@@ -2,6 +2,7 @@
 
 import logging
 import os
+import sqlite3
 import threading
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,6 +14,8 @@ for _name in ("alembic", "alembic.runtime.migration", "alembic.runtime.plugins")
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
+from alembic.runtime.migration import MigrationContext  # noqa: E402
+from alembic.script import ScriptDirectory  # noqa: E402
 from sqlalchemy import create_engine, delete, event, exists, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session as Db
@@ -49,6 +52,14 @@ def _sqlite_pragmas(dbapi_connection, _record):
     cursor.close()
 
 
+def _row_counts(connection) -> dict:
+    tables = connection.exec_driver_sql(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_alembic_%' "
+        "AND name != 'alembic_version'"
+    ).scalars().all()
+    return {t: connection.exec_driver_sql(f'SELECT COUNT(*) FROM "{t}"').scalar() for t in tables}
+
+
 def alembic_config(url: str) -> Config:
     config = Config()
     config.set_main_option("script_location", str(HERE / "migrations"))
@@ -73,9 +84,46 @@ class Database:
 
     def migrate(self):
         config = alembic_config(self.url)
-        with self.engine.begin() as connection:
-            config.attributes["connection"] = connection
-            command.upgrade(config, "head")
+        with self.engine.connect() as connection:
+            current = MigrationContext.configure(connection).get_current_revision()
+        head = ScriptDirectory.from_config(config).get_current_head()
+        backup = self._backup(current, head) if current is not None and current != head else None
+        with self.engine.connect() as connection:
+            # SQLite changes most things by copying the table and dropping the original. With
+            # foreign keys on, dropping a table deletes the rows of every table that cascades
+            # from it, which once emptied a whole history. Alembic's batch mode needs them off.
+            connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
+            connection.commit()
+            try:
+                if connection.exec_driver_sql("PRAGMA foreign_keys").scalar():
+                    raise RuntimeError("Could not turn foreign keys off for the migration.")
+                before = _row_counts(connection)
+                connection.commit()
+                with connection.begin():
+                    config.attributes["connection"] = connection
+                    command.upgrade(config, "head")
+                after = _row_counts(connection)
+                connection.commit()
+                lost = {t: (n, after.get(t)) for t, n in before.items() if t in after and after[t] < n}
+                if lost:
+                    raise RuntimeError(
+                        f"The migration to {head} lost rows ({lost}). The database before it is kept as {backup}."
+                    )
+            finally:
+                connection.exec_driver_sql("PRAGMA foreign_keys = ON")
+                connection.commit()
+
+    def _backup(self, current: str, head: str) -> Path:
+        """A copy of the database as it is before a migration, kept next to it."""
+        target = self.path.with_name(f"{self.path.name}.bak-{current}-before-{head}")
+        if not target.exists():
+            source, copy = sqlite3.connect(self.path), sqlite3.connect(target)
+            try:
+                source.backup(copy)
+            finally:
+                copy.close()
+                source.close()
+        return target
 
     @contextmanager
     def read(self) -> Iterator[Db]:

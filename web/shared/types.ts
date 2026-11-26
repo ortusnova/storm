@@ -2,6 +2,9 @@
 
 export type Mode = 'costorm' | 'storm';
 
+/** What the finished document looks like: the cited text as written, or the same content as visuals. */
+export type OutputStyle = 'article' | 'visual';
+
 export type Status =
   | 'idle'
   | 'queued'
@@ -34,6 +37,7 @@ export interface SessionSummary {
   warning: string | null;
   turnCount: number;
   hasReport: boolean;
+  outputStyle: OutputStyle;
   job: Job | null;
 }
 
@@ -76,6 +80,8 @@ export interface Report {
   atTurn: number | null;
   created: string | null;
   history?: { atTurn: number; created: string; file: string }[];
+  /** The latest report as visuals, once made. */
+  visual: Visual | null;
 }
 
 export type Usage = Record<string, { prompt_tokens: number; completion_tokens: number }>;
@@ -94,7 +100,7 @@ export interface CoStormSnapshot extends SnapshotBase {
   report: Report | null;
 }
 
-export type StormPhase = 'perspectives' | 'research' | 'outline' | 'article' | 'polish' | 'done';
+export type StormPhase = 'perspectives' | 'research' | 'outline' | 'article' | 'polish' | 'visual' | 'done';
 
 export interface DialogueTurn {
   question: string;
@@ -106,6 +112,8 @@ export interface Article {
   markdown: string;
   sources: Sources;
   polished: boolean;
+  /** The article as visuals, once made. */
+  visual: Visual | null;
 }
 
 export interface StormSnapshot extends SnapshotBase {
@@ -117,6 +125,109 @@ export interface StormSnapshot extends SnapshotBase {
   outline: string | null;
   draftOutline: string | null;
   article: Article | null;
+}
+
+// --------------------------------------------------------------------------- visual output
+//
+// A document (article or report) re-expressed as blocks, one per subsection, each in the
+// format that fits its content. The server validates and normalizes every block, so the
+// shapes below can be relied on: lists are always present, citations are numbers that
+// exist in the document's sources, text fields are short plain text (no markdown).
+
+/** Source numbers, as in the document's `sources`. */
+export type Cites = number[];
+
+export interface LeadData {
+  /** One sentence. */
+  answer: string;
+  takeaways: { text: string; cites: Cites }[];
+}
+export interface FlowchartData {
+  /** In order; a `decision` step is a question that branches. */
+  steps: { title: string; text: string; cites: Cites; decision: boolean }[];
+}
+export interface TreeData {
+  root: string;
+  branches: { label: string; children: { label: string; note: string; cites: Cites }[] }[];
+}
+export interface ConceptMapData {
+  nodes: { id: string; label: string }[];
+  /** `from` and `to` are node ids; `cite` is 0 when the edge has none. */
+  edges: { from: string; to: string; label: string; cite: number }[];
+}
+export interface ComparisonData {
+  columns: string[];
+  rows: { label: string; cells: string[]; cites: Cites }[];
+}
+export interface EvidenceData {
+  findings: {
+    title: string;
+    series: { label: string; value: number; unit: string }[];
+    note: string;
+    /** 0 when none. */
+    cite: number;
+    /** Every number was found in the cited source's stored passages. */
+    verified: boolean;
+  }[];
+}
+export interface BulletsData {
+  items: { title: string; text: string; cites: Cites }[];
+}
+export interface HubData {
+  center: string;
+  spokes: { label: string; text: string; cites: Cites }[];
+}
+export interface CalloutData {
+  kind: 'caution' | 'open_question' | 'key_point';
+  title: string;
+  text: string;
+  cites: Cites;
+}
+/** The subsection as written; used when it has no better visual. */
+export type TextData = Record<string, never>;
+
+export interface FormatData {
+  lead: LeadData;
+  flowchart: FlowchartData;
+  tree: TreeData;
+  concept_map: ConceptMapData;
+  comparison: ComparisonData;
+  evidence: EvidenceData;
+  bullets: BulletsData;
+  hub: HubData;
+  callout: CalloutData;
+  text: TextData;
+}
+
+export type VisualFormat = keyof FormatData;
+
+export type VisualBlock = {
+  [F in VisualFormat]: {
+    id: number;
+    /** The subsection's title; "Introduction" for the text before a section's first subsection. */
+    subsection: string;
+    format: F;
+    /** One sentence on why this format fits this content. */
+    why: string;
+    data: FormatData[F];
+    /** The subsection's own text as markdown, with [n] citations. */
+    original: string;
+  };
+}[VisualFormat];
+
+export interface VisualSection {
+  title: string;
+  /** One sentence. */
+  gist: string;
+  blocks: VisualBlock[];
+}
+
+export interface Visual {
+  id: number;
+  created: string;
+  /** `provider/model` that made it. */
+  model: string;
+  sections: VisualSection[];
 }
 
 export type Snapshot = CoStormSnapshot | StormSnapshot;

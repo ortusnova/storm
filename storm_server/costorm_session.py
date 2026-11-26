@@ -186,12 +186,32 @@ class CoStormSession(Session):
             markdown = runner.generate_report()
             self._save("discussion")
             with self.database.write() as db:
-                save_report(db, self.id, markdown, len(runner.conversation_history), self.job["id"])
+                document = save_report(db, self.id, markdown, len(runner.conversation_history), self.job["id"])
             self._publish_since(self._turns_stored())
             self.publish("report", self.report())
+            if self.wants_visual():
+                self.make_visual(*self._report_inputs(document.id))
             return "idle"
 
         return self.start("report", work)
+
+    def _report_inputs(self, document_id: Optional[int] = None):
+        with self.database.read() as db:
+            written = read.reports(db, self.id)
+            document = next((d for d in written if d.id == document_id), None) if document_id else (written[-1] if written else None)
+            if document is None:
+                raise Invalid("Write a report first.")
+            return document.id, document.markdown, read.round_table_sources(db, self.id)
+
+    def start_visual(self) -> dict:
+        """The visual version of the latest report."""
+        inputs = self._report_inputs()
+
+        def work():
+            self.make_visual(*inputs)
+            return "idle"
+
+        return self.start("visual", work)
 
     def start_resume(self) -> dict:
         return self.start_warm_start()

@@ -26,6 +26,8 @@ from .models import (
     Turn,
     TurnEvidence,
     TurnQuery,
+    Visual,
+    VisualSection,
 )
 
 CITATION = re.compile(r"\[(\d+)\]")
@@ -107,6 +109,7 @@ def summary(db: Db, row: ResearchSession, live: Optional[dict] = None) -> dict:
         "warning": warning,
         "turnCount": turn_count(db, row.id),
         "hasReport": has_report,
+        "outputStyle": row.output_style,
         "job": dict(live["job"]) if live and live.get("job") else None,
     }
 
@@ -204,6 +207,44 @@ def experts(db: Db, session_id: str) -> List[dict]:
     return [{"name": p.name, "description": p.description or ""} for p in rows]
 
 
+def visual(db: Db, document_id: int) -> Optional[dict]:
+    """A document's visual version, in the shape of web/shared/types.ts `Visual`."""
+    found = db.scalar(
+        select(Visual)
+        .where(Visual.document_id == document_id)
+        .options(selectinload(Visual.sections).selectinload(VisualSection.blocks), selectinload(Visual.model))
+    )
+    if found is None:
+        return None
+    return {
+        "id": found.id,
+        "created": found.created_at,
+        "model": found.model.spec,
+        "sections": [
+            {
+                "title": section.title,
+                "gist": section.gist,
+                "blocks": [
+                    {
+                        "id": block.id,
+                        "subsection": block.subsection,
+                        "format": block.format,
+                        "why": block.why,
+                        "data": block.data,
+                        "original": block.original,
+                    }
+                    for block in section.blocks
+                ],
+            }
+            for section in found.sections
+        ],
+    }
+
+
+def article_document(db: Db, session_id: str) -> Optional[Document]:
+    return _document(db, session_id, "article", "final")
+
+
 def reports(db: Db, session_id: str) -> List[Document]:
     return list(
         db.scalars(
@@ -224,6 +265,7 @@ def report(db: Db, session_id: str) -> Optional[dict]:
         "atTurn": latest.at_turn,
         "created": latest.created_at,
         "history": [{"atTurn": d.at_turn, "created": d.created_at} for d in written],
+        "visual": visual(db, latest.id),
     }
 
 
@@ -295,7 +337,12 @@ def article(db: Db, session_id: str) -> Optional[dict]:
         }
         for c in document.citations
     }
-    return {"markdown": document.markdown, "sources": sources, "polished": document.stage == "final"}
+    return {
+        "markdown": document.markdown,
+        "sources": sources,
+        "polished": document.stage == "final",
+        "visual": visual(db, document.id) if document.stage == "final" else None,
+    }
 
 
 def article_snapshot(db: Db, row: ResearchSession) -> dict:

@@ -347,7 +347,7 @@ def chat(args):
     ensure_server()
     options = {k: v for k, v in {"experts": args.experts, "resultsPerQuery": args.results_per_query,
                                  "strongModel": args.strong_model, "fastModel": args.fast_model,
-                                 "search": args.search}.items() if v}
+                                 "search": args.search, "outputStyle": args.output}.items() if v}
     snap, created = open_or_create(args.target, "costorm", options)
     follower = Follower(snap)
     print(f"{BOLD}{snap['topic']}{RESET}  {DIM}{snap['id']} · {web_url(snap['id'])}{RESET}")
@@ -400,7 +400,8 @@ def article(args):
     ensure_server()
     options = {k: v for k, v in {"perspectives": args.perspectives, "questions": args.questions,
                                  "resultsPerQuery": args.results_per_query, "strongModel": args.strong_model,
-                                 "fastModel": args.fast_model, "search": args.search}.items() if v}
+                                 "fastModel": args.fast_model, "search": args.search,
+                                 "outputStyle": args.output}.items() if v}
     snap, created = open_or_create(args.target, "storm", options)
     follower = Follower(snap)
     print(f"{BOLD}{snap['topic']}{RESET}  {DIM}{snap['id']} · {web_url(snap['id'])}{RESET}")
@@ -594,6 +595,7 @@ def main(argv=None):
         p.add_argument("--strong-model", help="provider/model, see ./storm models")
         p.add_argument("--fast-model", help="provider/model, see ./storm models")
         p.add_argument("--search", help="search provider: keenable or searxng, see ./storm models")
+        p.add_argument("--output", choices=["article", "visual"], help="also make the finished document into visuals (seen in the web UI)")
         if name == "chat":
             p.add_argument("--experts", type=int, help="perspectives explored during the warm start")
         else:

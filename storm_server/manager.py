@@ -112,6 +112,9 @@ class SessionManager:
         if not topic:
             raise Invalid("The topic is empty.")
         options = {k: v for k, v in (options or {}).items() if v not in (None, "")}
+        output_style = options.get("outputStyle") or "article"
+        if output_style not in ("article", "visual"):
+            raise Invalid(f"Unknown output style {output_style!r}; use 'article' or 'visual'.")
         models = {}
         for key, default in (("strongModel", self.settings.strong_model), ("fastModel", self.settings.fast_model)):
             try:
@@ -136,6 +139,7 @@ class SessionManager:
                 strong_model_id=model_row(db, models["strongModel"]).id,
                 fast_model_id=model_row(db, models["fastModel"]).id,
                 search=search_id,
+                output_style=output_style,
                 results_per_query=int(options.get("resultsPerQuery") or (6 if mode == "costorm" else 3)),
                 experts=int(options.get("experts") or 3) if mode == "costorm" else None,
                 perspectives=int(options.get("perspectives") or 3) if mode == "storm" else None,

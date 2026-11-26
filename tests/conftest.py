@@ -25,7 +25,7 @@ SAVED_SESSIONS = next((p for p in (ROOT / "sessions", ROOT / "sessions.imported"
 def fake_engines(monkeypatch):
     """Both engines replaced by the fakes; returns the STORM runners that were built."""
     storm_runners = []
-    options = {"fail_at": None, "no_sources": False}
+    options = {"fail_at": None, "no_sources": False, "visual": None, "visual_prompts": []}
 
     def ensure_runner(self):
         if self.runner is None:
@@ -53,6 +53,7 @@ def fake_engines(monkeypatch):
         "fetch_models",
         lambda self: [{"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5"}, {"id": "claude-haiku-5-5", "name": "Claude Haiku 5.5"}],
     )
+    monkeypatch.setattr(providers.AnthropicSubscription, "make_lm", lambda self, model, max_tokens: fakes.FakeVisualLM(options))
     for p in providers.PROVIDERS:
         p._cache = None
     monkeypatch.setattr(CoStormSession, "_ensure_runner", ensure_runner)

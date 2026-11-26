@@ -16,7 +16,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, MetaData, String, Text, UniqueConstraint
+from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, Integer, MetaData, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 NAMING = {
@@ -95,10 +95,15 @@ class Passage(Base):
 
 class ResearchSession(Base):
     __tablename__ = "session"
-    __table_args__ = (CheckConstraint("kind IN ('round_table', 'article')", name="kind"),)
+    __table_args__ = (
+        CheckConstraint("kind IN ('round_table', 'article')", name="kind"),
+        CheckConstraint("output_style IN ('article', 'visual')", name="output_style"),
+    )
 
     id: Mapped[str] = mapped_column(String(120), primary_key=True)
     kind: Mapped[str] = mapped_column(String(20))
+    #: What the finished document is turned into: article (the cited text only) or visual (also made into visuals).
+    output_style: Mapped[str] = mapped_column(String(20), default="article", server_default="article")
     strong_model_id: Mapped[int] = mapped_column(ForeignKey("model.id"))
     fast_model_id: Mapped[int] = mapped_column(ForeignKey("model.id"))
     search: Mapped[str] = mapped_column(String(40))
@@ -370,6 +375,7 @@ class Document(Base):
 
     session: Mapped["ResearchSession"] = relationship(back_populates="documents")
     citations: Mapped[List["DocumentCitation"]] = relationship(cascade=CASCADE, order_by="DocumentCitation.number")
+    visual: Mapped[Optional["Visual"]] = relationship(back_populates="document", cascade=CASCADE, uselist=False)
 
 
 class DocumentCitation(Base):
@@ -384,3 +390,64 @@ class DocumentCitation(Base):
 
     page: Mapped[Page] = relationship()
     evidence: Mapped[Optional[Evidence]] = relationship()
+
+
+# --------------------------------------------------------------------------- the visual version of a document
+
+VISUAL_FORMATS = ("lead", "flowchart", "tree", "concept_map", "comparison", "evidence", "bullets", "hub", "callout", "text")
+
+
+class Visual(Base):
+    """A document (an article, or a round table's report) re-expressed as blocks, one per subsection.
+
+    Its citations are the document's own: a block's [n] numbers mean what they mean there.
+    """
+
+    __tablename__ = "visual"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("document.id", ondelete="CASCADE"), unique=True)
+    job_id: Mapped[Optional[str]] = mapped_column(ForeignKey("job.id", ondelete="SET NULL"))
+    model_id: Mapped[int] = mapped_column(ForeignKey("model.id"))
+    created_at: Mapped[str] = mapped_column(String(32), default=now)
+
+    document: Mapped[Document] = relationship(back_populates="visual")
+    model: Mapped[Model] = relationship()
+    sections: Mapped[List["VisualSection"]] = relationship(
+        back_populates="visual", cascade=CASCADE, order_by="VisualSection.position"
+    )
+
+
+class VisualSection(Base):
+    __tablename__ = "visual_section"
+    __table_args__ = (UniqueConstraint("visual_id", "position"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    visual_id: Mapped[int] = mapped_column(ForeignKey("visual.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(Text)
+    gist: Mapped[str] = mapped_column(Text, default="")
+
+    visual: Mapped[Visual] = relationship(back_populates="sections")
+    blocks: Mapped[List["VisualBlock"]] = relationship(cascade=CASCADE, order_by="VisualBlock.position")
+
+
+class VisualBlock(Base):
+    __tablename__ = "visual_block"
+    __table_args__ = (
+        UniqueConstraint("section_id", "position"),
+        CheckConstraint("format IN ('" + "', '".join(VISUAL_FORMATS) + "')", name="format"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    section_id: Mapped[int] = mapped_column(ForeignKey("visual_section.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    #: The subsection's title; "Introduction" for the text before a section's first subsection.
+    subsection: Mapped[str] = mapped_column(Text)
+    format: Mapped[str] = mapped_column(String(20))
+    #: The model's one sentence on why this format fits.
+    why: Mapped[str] = mapped_column(Text, default="")
+    #: The format's own shape (web/shared/types.ts), validated before it is stored.
+    data: Mapped[dict] = mapped_column(JSON)
+    #: The subsection as written, so the visual can be checked against it.
+    original: Mapped[str] = mapped_column(Text, default="")

@@ -5,6 +5,7 @@ prompts go through the same path as in a real run.
 """
 
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -230,3 +231,49 @@ class FakeStormRunner:
 
     def post_run(self):
         self.calls.append("post_run")
+
+
+class FakeVisualLM:
+    """The model of the visual pass: answers each section's prompt as a well-behaved model would.
+
+    `options["visual"]`: None answers properly; "garbage" fails the first reply of every call
+    with text that is not JSON; "boom" raises, as a plan limit or a lost connection does.
+    """
+
+    def __init__(self, options):
+        self.options = options
+        self.fumbled = set()
+
+    def log_usage(self, usage):
+        pass
+
+    def __call__(self, prompt=None, messages=None, **kwargs):
+        self.log_usage({"input_tokens": 40, "output_tokens": 10})
+        self.options["visual_prompts"].append(prompt)
+        mode = self.options.get("visual")
+        if mode == "boom":
+            raise RuntimeError("the connection dropped")
+        key = prompt.split("Section text:")[0]
+        if mode == "garbage" and key not in self.fumbled:
+            self.fumbled.add(key)
+            return ["Sorry, here is a visual: (none)"]
+        return [json.dumps(self.answer(prompt))]
+
+    @staticmethod
+    def answer(prompt: str) -> dict:
+        cites = json.loads(re.search(r"only numbers from this list: (\[.*?\])", prompt).group(1))
+        titles = json.loads(re.search(r"Subsections, in order: (\[.*\])", prompt).group(1))
+        title = re.search(r"Section title: (.*)", prompt).group(1)
+        if titles[0].startswith("(none"):
+            titles = ["Introduction"]
+        elif "Has an introduction: yes" in prompt:
+            titles = ["Introduction"] + titles
+        blocks = []
+        for name in titles:
+            if title == "summary":
+                data = {"answer": "It is a thing.", "takeaways": [{"text": "**Bold** point [1]", "cites": cites[:1] + [999]}]}
+                blocks.append({"subsection": name, "format": "lead", "why": "An opening.", "data": data})
+            else:
+                data = {"items": [{"title": name, "text": "Something happened.", "cites": cites[:1] + [999]}]}
+                blocks.append({"subsection": name, "format": "bullets", "why": "Parallel points.", "data": data})
+        return {"section_gist": f"About {title}.", "blocks": blocks}

@@ -184,6 +184,10 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
     async def report(request: Request, sid: str):
         return session_of(request, sid, "costorm").start_report()
 
+    @app.post("/api/sessions/{sid}/visual", status_code=202)
+    async def visual(request: Request, sid: str):
+        return session_of(request, sid).start_visual()
+
     @app.post("/api/sessions/{sid}/resume", status_code=202)
     async def resume(request: Request, sid: str):
         return session_of(request, sid).start_resume()

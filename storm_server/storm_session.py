@@ -223,15 +223,46 @@ class StormSession(Session):
             self._store(import_polished, out)
             self._publish_article()
 
+        if self.wants_visual():
+            self.check_stop()
+            self.enter_phase("visual")
+            self._make_visual()
+
         self.enter_phase("done")
         return "done"
+
+    def _article_inputs(self):
+        with self.database.read() as db:
+            document = read.article_document(db, self.id)
+            if document is None:
+                raise Invalid("The article is not finished yet.")
+            return document.id, document.markdown, read.article(db, self.id)["sources"]
+
+    def _make_visual(self):
+        self.make_visual(*self._article_inputs())
+
+    def _has_visual(self) -> bool:
+        with self.database.read() as db:
+            document = read.article_document(db, self.id)
+            return document is not None and read.visual(db, document.id) is not None
 
     def _publish_article(self):
         with self.database.read() as db:
             self.publish("storm.article", read.article(db, self.id))
 
+    def start_visual(self) -> dict:
+        self._article_inputs()
+
+        def work():
+            self._make_visual()
+            return "done"
+
+        return self.start("visual", work, phase="visual")
+
     def start_run(self) -> dict:
         if "polish" in self._done():
+            if self.wants_visual() and not self._has_visual():
+                return self.start_visual()
             raise Invalid("This article is already finished.")
         with self.database.read() as db:
             phase = read.article_phase(db, self.id)
