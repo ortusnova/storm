@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STORM output: presentation options</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --paper: #fff; --ink: #1f2430; --muted: #5d6472; --line: #e3dfd6;
+    --primary: #3f5fa8; --primary-soft: #e8edf7; --warn: #b5631c; --warn-soft: #fbefe2;
+    --ok: #2e7d32; --ok-soft: #e7f3e8; --bad: #b3362d; --bad-soft: #f9e6e4;
+    --c1: #1f6fb2; --c2: #c0612b; --c3: #2c8f8f; --c4: #6a4c93; --c5: #7a6a1f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 Inter, "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  a { color: var(--primary); }
+  header.page { background: var(--paper); border-bottom: 1px solid var(--line); padding: 28px 0 22px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 0; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  .lede { color: var(--muted); max-width: 820px; margin: 0; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .fact { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-size: 13px; }
+  .question { margin-top: 16px; padding: 12px 16px; border-left: 4px solid var(--primary); background: var(--primary-soft); border-radius: 0 8px 8px 0; font-size: 14px; }
+  nav.toc { position: sticky; top: 0; z-index: 5; background: rgba(246,244,239,.96); border-bottom: 1px solid var(--line); backdrop-filter: blur(4px); }
+  nav.toc .wrap { display: flex; gap: 6px; overflow-x: auto; padding: 10px 24px; }
+  nav.toc a { white-space: nowrap; text-decoration: none; font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+  nav.toc a:hover { border-color: var(--primary); color: var(--primary); }
+  .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin: 26px 0 6px; }
+  .kind { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; font-size: 14px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+  .tag.rows { background: var(--ok-soft); color: var(--ok); }
+  .tag.llm { background: var(--warn-soft); color: var(--warn); }
+  section.option { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; margin: 26px 0; overflow: hidden; }
+  .opt-head { padding: 20px 24px 0; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .opt-num { color: var(--muted); font-weight: 600; }
+  .opt-intro { padding: 6px 24px 0; color: var(--muted); max-width: 900px; }
+  .how { display: grid; grid-template-columns: 150px 1fr; gap: 6px 16px; margin: 16px 24px; padding: 14px 16px; background: var(--bg); border-radius: 8px; font-size: 14px; }
+  .how dt { font-weight: 600; color: var(--muted); }
+  .how dd { margin: 0; }
+  .how code { font-size: 12.5px; background: #ebe7de; padding: 1px 5px; border-radius: 4px; }
+  .demo { border-top: 1px solid var(--line); padding: 22px 24px 26px; background: #fcfbf8; }
+  .demo-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; display: flex; gap: 10px; align-items: center; }
+  .demo-label .note { font-weight: 500; letter-spacing: 0; text-transform: none; }
+  cite.c { font-style: normal; font-size: .72em; vertical-align: super; line-height: 1; margin: 0 1px; }
+  cite.c a { text-decoration: none; background: var(--primary-soft); color: var(--primary); padding: 1px 5px; border-radius: 4px; }
+  cite.c a:hover { background: var(--primary); color: #fff; }
+  cite.c.flag a { background: var(--bad-soft); color: var(--bad); }
+
+  /* 1 answer first */
+  .answer { font-size: 19px; line-height: 1.45; font-weight: 600; max-width: 820px; margin: 0 0 16px; }
+  .takeaways { display: grid; gap: 8px; max-width: 860px; }
+  details.take { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+  details.take summary { cursor: pointer; padding: 10px 14px; list-style: none; display: flex; gap: 10px; align-items: baseline; }
+  details.take summary::-webkit-details-marker { display: none; }
+  details.take summary .n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 12px; display: grid; place-items: center; transform: translateY(3px); }
+  details.take[open] summary { border-bottom: 1px solid var(--line); }
+  details.take .more { padding: 10px 14px 12px 46px; color: var(--muted); font-size: 14px; }
+  details.take .more .from { font-size: 12px; margin-top: 6px; }
+
+  /* 2 mind map */
+  .mindmap { display: flex; align-items: center; gap: 0; overflow-x: auto; padding: 6px 0; }
+  .mm-root { flex: none; background: var(--primary); color: #fff; font-weight: 600; padding: 14px 16px; border-radius: 12px; width: 190px; text-align: center; }
+  .mm-branches { position: relative; padding-left: 34px; display: grid; gap: 8px; }
+  .mm-branches::before { content: ""; position: absolute; left: 16px; top: 18px; bottom: 18px; border-left: 2px solid #c9cfe0; }
+  .mm-branch { position: relative; display: flex; align-items: flex-start; gap: 0; }
+  .mm-branch::before { content: ""; position: absolute; left: -18px; top: 17px; width: 18px; border-top: 2px solid #c9cfe0; }
+  .mm-node { cursor: pointer; border: 2px solid; border-radius: 10px; padding: 6px 12px; background: var(--paper); font-weight: 600; font-size: 14px; min-width: 250px; display: flex; justify-content: space-between; gap: 10px; }
+  .mm-node .count { font-weight: 500; color: var(--muted); font-size: 12px; }
+  .mm-children { display: none; padding-left: 26px; position: relative; gap: 4px; flex-direction: column; margin-top: 2px; }
+  .mm-branch.open .mm-children { display: flex; }
+  .mm-child { font-size: 13px; border-left: 3px solid; padding: 2px 10px; background: var(--bg); border-radius: 0 6px 6px 0; }
+  .mm-child .sub { color: var(--muted); font-size: 11.5px; }
+  .callout { margin-top: 14px; padding: 10px 14px; border-radius: 8px; font-size: 13.5px; background: var(--warn-soft); color: #6b3d12; max-width: 860px; }
+
+  /* 3 concept map */
+  .cmap { width: 100%; height: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; }
+  .cmap .node rect { rx: 10; stroke-width: 2; }
+  .cmap .node text { font-size: 13px; font-weight: 600; fill: #1f2430; }
+  .cmap .edge path { fill: none; stroke: #9aa3b5; stroke-width: 1.6; }
+  .cmap .edge text { font-size: 11.5px; fill: #4a5161; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+  .cmap .edge.dim path, .cmap .edge.dim text, .cmap .node.dim { opacity: .18; }
+  .cmap .edge.hot path { stroke: var(--primary); stroke-width: 2.4; }
+  .cmap .node { cursor: pointer; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+  .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--sw); }
+
+  /* 4 format chooser */
+  table.grid { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  table.grid th, table.grid td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.grid th { background: var(--bg); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  table.grid td.fmt { font-weight: 600; white-space: nowrap; }
+  .pill { display: inline-block; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); margin: 1px 2px; white-space: nowrap; }
+  .nocover { color: var(--muted); font-style: italic; }
+  .assign { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+  .assign div { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .assign b { display: block; }
+
+  /* 5 evidence dashboard */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
+  .stat { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .stat h3 { font-size: 14px; }
+  .stat .src { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .bar { display: grid; grid-template-columns: 112px 1fr 54px; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0; }
+  .bar .track { height: 14px; background: var(--bg); border-radius: 7px; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 7px; }
+  .bar .val { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+  .verified { display: inline-block; font-size: 11px; font-weight: 600; color: var(--ok); background: var(--ok-soft); padding: 1px 7px; border-radius: 999px; margin-left: 4px; }
+
+  /* 6 perspective lens */
+  .lens-summary { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; font-size: 14px; }
+  .meter { display: flex; height: 14px; width: 260px; border-radius: 7px; overflow: hidden; border: 1px solid var(--line); }
+  .lens { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1000px) { .lens { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .lens-col { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .lens-col h3 { margin-bottom: 2px; }
+  .lens-col .desc { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+  details.q { border: 1px solid var(--line); border-left: 4px solid; border-radius: 6px; margin-bottom: 8px; background: #fff; }
+  details.q summary { cursor: pointer; padding: 7px 10px; font-size: 13px; list-style: none; }
+  details.q summary::-webkit-details-marker { display: none; }
+  details.q .ans { padding: 0 10px 9px; font-size: 12.5px; color: var(--muted); }
+  .st { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; display: block; margin-bottom: 2px; }
+  details.q.answered { border-left-color: var(--ok); } .answered .st { color: var(--ok); }
+  details.q.partial { border-left-color: #e0a55c; } .partial .st { color: var(--warn); }
+  details.q.gap { border-left-color: var(--bad); } .gap .st { color: var(--bad); }
+
+  /* 7 source map */
+  .srcmap { overflow-x: auto; }
+  table.heat { border-collapse: separate; border-spacing: 3px; font-size: 12.5px; }
+  table.heat th.sec { text-align: right; font-weight: 600; padding-right: 8px; white-space: nowrap; }
+  table.heat th.col { font-weight: 600; width: 30px; text-align: center; }
+  table.heat th.col a { text-decoration: none; }
+  table.heat td { width: 30px; height: 28px; text-align: center; border-radius: 5px; font-variant-numeric: tabular-nums; }
+  table.heat td.flagcell { outline: 2px solid var(--bad); outline-offset: -2px; }
+  .flags { display: grid; gap: 8px; margin-top: 16px; max-width: 900px; }
+  .flagline { font-size: 13.5px; padding: 8px 12px; border-radius: 8px; border-left: 4px solid; background: var(--paper); }
+  .flagline.bad { border-color: var(--bad); } .flagline.warn { border-color: var(--warn); }
+  .srclist { margin-top: 14px; columns: 2 380px; font-size: 12.5px; color: var(--muted); }
+  .srclist div { break-inside: avoid; margin-bottom: 3px; }
+
+  /* 8 slides */
+  .deck { max-width: 780px; }
+  .slide { display: none; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 26px 30px; min-height: 330px; }
+  .slide.on { display: block; }
+  .slide .k { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .slide h3 { font-size: 22px; margin: 6px 0 10px; }
+  .slide p.point { font-size: 16px; margin: 0 0 16px; }
+  .slide .visual { margin: 10px 0 18px; }
+  .check { background: var(--bg); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+  .check button { margin-top: 6px; }
+  .check .reveal { display: none; margin-top: 6px; color: var(--ok); font-weight: 600; }
+  .check.shown .reveal { display: block; }
+  .deck-nav { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+  button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--paper); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .dots { display: flex; gap: 5px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: block; }
+  .dots i.on { background: var(--primary); }
+  .chunks { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chunks span { width: 46px; height: 34px; border-radius: 6px; background: var(--primary-soft); border: 2px solid var(--primary); }
+  .chunks span.over { background: var(--bad-soft); border-color: var(--bad); border-style: dashed; }
+  .twochan { display: grid; grid-template-columns: 1fr 40px 1fr 40px 1fr; align-items: center; text-align: center; font-size: 13px; font-weight: 600; }
+  .twochan div.b { border: 2px solid; border-radius: 10px; padding: 12px 6px; }
+
+  /* 9 flowchart */
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 34px 26px; position: relative; }
+  .step { position: relative; background: var(--paper); border: 2px solid var(--primary); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; }
+  .step b { display: block; font-size: 14px; margin-bottom: 3px; }
+  .step .no { position: absolute; top: -11px; left: 10px; background: var(--primary); color: #fff; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; }
+  .step.decision { border-style: dashed; border-color: var(--warn); }
+  .step.decision .no { background: var(--warn); }
+  .step.done { border-color: var(--ok); }
+  .step.done .no { background: var(--ok); }
+  .step::after { content: "→"; position: absolute; right: -22px; top: 50%; transform: translateY(-50%); color: #9aa3b5; font-size: 18px; }
+  .step.endrow::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -30px; transform: translateX(-50%); }
+  /* The second row runs right to left, so the flow snakes down from step 4 to step 5. */
+  .step.rev::after { content: "←"; right: auto; left: -22px; }
+  .step.last::after { content: none; }
+  .loopnote { font-size: 12.5px; color: var(--warn); margin-top: 12px; }
+
+  footer { color: var(--muted); font-size: 13px; padding: 10px 0 40px; }
+  @media (max-width: 760px) {
+    .how { grid-template-columns: 1fr; }
+    .flow { grid-template-columns: 1fr; }
+    .step::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -30px; transform: translateX(-50%); }
+  }
+</style>
+</head>
+<body>
+<header class="page">
+  <div class="wrap">
+    <h1>Instead of a wall of text: nine ways to present a STORM result</h1>
+    <p class="lede">Every demo below shows the same session: the one-shot article you asked for on presenting STORM's output to visual learners. Each option says how it would work in our system (which stored data it reads, whether it needs an extra model pass, where its result would be kept) and then shows it on that article.</p>
+    <div class="question"><b>The prompt:</b> <span id="topic"></span></div>
+    <div class="facts">
+      <span class="fact">Article: 9 sections, ~37,000 characters</span>
+      <span class="fact">Research: 4 perspectives, 12 questions</span>
+      <span class="fact">17 cited sources</span>
+      <span class="fact">Session 20261124-1754</span>
+    </div>
+    <div class="kinds">
+      <div class="kind"><span class="tag rows">From stored rows</span><p style="margin:8px 0 0">Built directly from what the database already holds: the outline document, research threads and turns, document citations, evidence passages. No model call, instant, nothing to go stale. Options 2, 6, 7.</p></div>
+      <div class="kind"><span class="tag llm">One extra model pass</span><p style="margin:8px 0 0">One structured call over the finished article (as JSON, with <code>[n]</code> citations checked against the article's real citations), stored as a new document kind. In these demos the content was extracted by hand from this article to show what the pass should produce. Options 1, 3, 4, 5, 8, 9.</p></div>
+    </div>
+  </div>
+</header>
+<nav class="toc"><div class="wrap">
+  <a href="#o1">1 Answer first</a><a href="#o2">2 Outline mind map</a><a href="#o3">3 Concept map</a><a href="#o4">4 Format chooser</a><a href="#o5">5 Evidence dashboard</a><a href="#o6">6 Research coverage</a><a href="#o7">7 Source map</a><a href="#o8">8 Step-by-step slides</a><a href="#o9">9 Process flowchart</a>
+</div></nav>
+
+<main class="wrap">
+
+<!-- 1 ---------------------------------------------------------------- -->
+<section class="option" id="o1">
+  <div class="opt-head"><span class="opt-num">1</span><h2>Answer first, details on demand</h2><span class="tag llm">One extra model pass</span></div>
+  <p class="opt-intro">A one-sentence answer, then five or six takeaways. Each takeaway opens to the passage of the article it comes from. The full article stays one click away rather than being the first thing you see. This follows the article's own advice: pre-training (key ideas first) and segmenting (user-paced pieces).<cite data-n="7"></cite><cite data-n="8"></cite></p>
+  <dl class="how">
+    <dt>Reads</dt><dd>The final <code>document</code> (article) and its <code>document_citation</code> rows.</dd>
+    <dt>Generates</dt><dd>One strong-model call returning <code>{answer, takeaways: [{text, cites, section, excerpt}]}</code>. Citations that aren't in the article's own citation list are rejected; excerpts must be found verbatim in the article.</dd>
+    <dt>Stored as</dt><dd>A new document kind, <code>summary</code>, linked to the article it summarizes. For a round table, one per report.</dd>
+    <dt>Cost</dt><dd>About the article's length in input tokens (~10k here), under 1k out.</dd>
+    <dt>Good for</dt><dd>The first minute with a new concept. Answers "what's the gist and should I read on?".</dd>
+    <dt>Watch out</dt><dd>A summary can overstate. Showing the excerpt and its citation under each takeaway keeps it honest.</dd>
+  </dl>
+  <div class="demo">
+    <div class="demo-label">Demo <span class="note">(takeaways extracted by hand from the article)</span></div>
+    <p class="answer">Don't replace the text. Lead with a short answer and one simple diagram per idea, keep the prose one click away, and make sources visible.</p>
+    <div class="takeaways" id="takeaways"></div>
+  </div>
+</section>
+
+<!-- 2 ---------------------------------------------------------------- -->
+<section class="option" id="o2">
+  <div class="opt-head"><span class="opt-num">2</span><h2>Outline as a mind map</h2><span class="tag rows">From stored rows</span></div>
+  <p class="opt-intro">STORM writes a hierarchical outline before it writes any prose. Drawn as a mind map, it gives a one-page view of what the topic is made of. Branches open on click (progressive disclosure). The article itself recommends starting from the outline.<cite data-n="14"></cite></p>
+  <dl class="how">
+    <dt>Reads</dt><dd>The <code>document</code> of kind <code>outline</code>, stage <code>final</code> (the outline refined with the research). The <code>draft</code> outline, from the model's own knowledge alone, can be shown alongside it to reveal what the research added.</dd>
+    <dt>Generates</dt><dd>Nothing: the <code>#</code> levels are parsed into a tree. Instant and deterministic.</dd>
+    <dt>Stored as</dt><dd>Nothing new. It's a view of an existing document.</dd>
+    <dt>Good for</dt><dd>"What is this topic composed of?" A round table already has a live equivalent in its mind-map panel.</dd>
+    <dt>Watch out</dt><dd>A hierarchy shows composition, not how the parts relate (the article's own section on "limits of hierarchy-only views"). Pair it with option 3.</dd>
+  </dl>
+  <div class="demo">
+    <div class="demo-label">Demo <span class="note">(this session's refined outline, as stored; click a branch)</span></div>
+    <div class="mindmap"><div class="mm-root">Presenting STORM output to visual learners</div><div class="mm-branches" id="mindmap"></div></div>
+    <div class="callout" id="outline-note"></div>
+  </div>
+</section>
+
+<!-- 3 ---------------------------------------------------------------- -->
+<section class="option" id="o3">
+  <div class="opt-head"><span class="opt-num">3</span><h2>Concept map</h2><span class="tag llm">One extra model pass</span></div>
+  <p class="opt-intro">Concepts are nodes, and labelled arrows are claims ("simplified diagrams → <i>outperform</i> → detailed diagrams"). Every arrow carries the citation that supports it. Where a mind map shows parts, this shows how ideas connect. Click a concept to focus on its links.</p>
+  <dl class="how">
+    <dt>Reads</dt><dd>The final article, section by section, with its citations.</dd>
+    <dt>Generates</dt><dd>One fast-model call per section, asking for <code>(concept, relation, concept, [n])</code> triples, the approach the article describes for LLM concept maps.<cite data-n="15"></cite> Concepts are merged across sections by normalized name. Each triple's citation must be one the section actually uses.</dd>
+    <dt>Stored as</dt><dd>Two normalized tables, <code>concept</code> (per session) and <code>relation</code> (source concept, label, target concept, <code>document_citation</code>). The same structure could also feed a round table's mind map.</dd>
+    <dt>Cost</dt><dd>One small call per section (9 here).</dd>
+    <dt>Good for</dt><dd>Understanding why things are as they are: mechanisms, causes, dependencies.</dd>
+    <dt>Watch out</dt><dd>LLM-made concept maps are not yet validated.<cite data-n="15"></cite> Every arrow should link back to its passage.</dd>
+  </dl>
+  <div class="demo">
+    <div class="demo-label">Demo <span class="note">(triples extracted by hand from the article; click a node)</span></div>
+    <svg class="cmap" id="cmap" viewBox="0 0 1000 530" role="img" aria-label="Concept map"></svg>
+    <div class="legend">
+      <span style="--sw:#d9e5f5">How learning works</span><span style="--sw:#fbe3d2">Designing visuals</span><span style="--sw:#dcefe9">The learner</span><span style="--sw:#e7e0f0">STORM and tools</span>
+    </div>
+  </div>
+</section>
+
+<!-- 4 ---------------------------------------------------------------- -->
+<section class="option" id="o4">
+  <div class="opt-head"><span class="opt-num">4</span><h2>Format chooser: the right visual per section</h2><span class="tag llm">One extra model pass</span></div>
+  <p class="opt-intro">Different content calls for different visuals: steps want a flowchart, parts want a tree, interacting ideas want a concept map. A comparison table states the rule. Applied to the article, it gives each section the format that fits it, instead of rendering everything as prose.</p>
+  <dl class="how">
+    <dt>Reads</dt><dd>Each section of the final article.</dd>
+    <dt>Generates</dt><dd>A cheap classification per section: its dominant relationship type (sequence, composition, interaction, mechanism, comparison, evidence). The renderer then picks the matching view from options 1–9. Comparison rows like the table below come from a structured call over the article.</dd>
+    <dt>Stored as</dt><dd>A <code>section_format</code> per section of the document, so the reader can still switch a section back to text.</dd>
+    <dt>Good for</dt><dd>Making a long article read as a sequence of fitting visuals.</dd>
+    <dt>Watch out</dt><dd>Schematic formats need the reader to know their conventions. Novices do better with simple, explicit visuals.<cite data-n="11"></cite></dd>
+  </dl>
+  <div class="demo">
+    <div class="demo-label">Demo <span class="note">(rows extracted by hand from the article)</span></div>
+    <table class="grid">
+      <thead><tr><th>When the content is…</th><th>Use</th><th>Why it helps</th><th>Caution</th></tr></thead>
+      <tbody>
+        <tr><td>Steps, a process, a pathway</td><td class="fmt">Flowchart</td><td>Shows the order directly; physicians preferred flowcharts for learning and recalling guidelines.<cite data-n="3"></cite></td><td>An abstract format; novices need to know its conventions.<cite data-n="11"></cite></td></tr>
+        <tr><td>Parts of a whole, categories</td><td class="fmt">Mind map / tree</td><td>A one-page overview of what the topic is made of; STORM's outline converts directly.<cite data-n="14"></cite></td><td>Shows composition, not how the parts interact.</td></tr>
+        <tr><td>Ideas that depend on each other</td><td class="fmt">Concept map</td><td>Labelled links make each relationship an explicit proposition.<cite data-n="15"></cite></td><td>Laborious by hand; LLM-made maps not yet validated.<cite data-n="15"></cite></td></tr>
+        <tr><td>How something works</td><td class="fmt">Simplified labelled diagram</td><td>Simplified diagrams gave the best learning and prompted more integration inferences.<cite data-n="11"></cite></td><td>Detailed diagrams did no better than text alone.<cite data-n="11"></cite></td></tr>
+        <tr><td>A new topic, first contact</td><td class="fmt">Short slides</td><td>Segmenting and pre-training: key names and ideas first, in user-paced steps.<cite data-n="7"></cite><cite data-n="8"></cite></td><td>Keep on-slide text minimal (redundancy principle).<cite data-n="7"></cite></td></tr>
+        <tr><td>Facts to remember</td><td class="fmt">Illustrated / comic strip</td><td>Comic strips improved recall of organ functions.<cite data-n="3"></cite></td><td>Shown for recall, not for deeper understanding.<cite data-n="11"></cite></td></tr>
+        <tr><td>Options to weigh</td><td class="fmt">Comparison table</td><td class="nocover" colspan="2">Not covered by this session's sources. The format chooser should say so rather than invent a reason.</td></tr>
+      </tbody>
+    </table>
+    <div class="assign" id="assign"></div>
+  </div>
+</section>
+
+<!-- 5 ---------------------------------------------------------------- -->
+<section class="option" id="o5">
+  <div class="opt-head"><span class="opt-num">5</span><h2>Evidence dashboard</h2><span class="tag llm">One extra model pass</span></div>
+  <p class="opt-intro">The article's numbers are buried in sentences. Pulled out as small paired charts, each finding can be read at a glance, and each one is verifiable: the number has to appear in the cited source's stored passages.</p>
+  <dl class="how">
+    <dt>Reads</dt><dd>The final article and, for checking, the <code>passage</code> rows behind each citation (via <code>document_citation → evidence → evidence_passage</code>).</dd>
+    <dt>Generates</dt><dd>One call extracting numeric claims as <code>{finding, series: [{label, value, unit}], cite}</code>. Then a check with no model involved: every value must occur in a passage of the cited source. Claims that fail are dropped or flagged.</dd>
+    <dt>Stored as</dt><dd>A <code>finding</code> table (with its <code>finding_value</code> rows), each finding linked to the evidence it was verified against.</dd>
+    <dt>Good for</dt><dd>"How strong is the evidence?" It also makes the paradox visible: diagrams help, yet learners barely look at them.</dd>
+    <dt>Watch out</dt><dd>Single studies, different measures. A dashboard shouldn't suggest they add up to one effect size.</dd>
+  </dl>
+  <div class="demo">
+    <div class="demo-label">Demo <span class="note">(numbers from the article; "in source" = I checked the stored passages)</span></div>
+    <div class="stats" id="stats"></div>
+  </div>
+</section>
+
+<!-- 6 ---------------------------------------------------------------- -->
+<section class="option" id="o6">
+  <div class="opt-head"><span class="opt-num">6</span><h2>Research coverage by perspective</h2><span class="tag rows">From stored rows</span></div>
+  <p class="opt-intro">Before writing, STORM had four experts with different viewpoints ask questions. Laid out as columns, you see who asked what, and, more importantly, which questions the sources could not answer. The article never says this. Here it's the first thing you see.</p>
+  <dl class="how">
+    <dt>Reads</dt><dd><code>thread</code> rows of kind <code>research</code>, their <code>participant</code> (the perspective), and their question and answer <code>turn</code>s with <code>turn_query</code> and <code>turn_evidence</code>.</dd>
+    <dt>Generates</dt><dd>Nothing for the layout. The answered / partial / not-found status is a cheap classification of each answer. Here it's read from the answer's opening, since STORM's expert states it plainly.</dd>
+    <dt>Stored as</dt><dd>Optionally an <code>outcome</code> column on the answer turn, so the status isn't recomputed.</dd>
+    <dt>Good for</dt><dd>Knowing what the article can and can't support before trusting it. For a round table, the same view works on its warm-start threads.</dd>
+  </dl>
+  <div class="demo">
+    <div class="demo-label">Demo <span class="note">(this session's 12 research questions, as stored; open one to see the answer)</span></div>
+    <div class="lens-summary" id="lens-summary"></div>
+    <div class="lens" id="lens"></div>
+  </div>
+</section>
+
+<!-- 7 ---------------------------------------------------------------- -->
+<section class="option" id="o7">
+  <div class="opt-head"><span class="opt-num">7</span><h2>Source map</h2><span class="tag rows">From stored rows</span></div>
+  <p class="opt-intro">Which sections rest on which sources, as a heat grid. Over-reliance becomes visible: a whole section built on one study shows up as a single dark column. So does a source that doesn't belong.</p>
+  <dl class="how">
+    <dt>Reads</dt><dd>The final article's <code>document_citation</code> rows (number → <code>page</code>), with the article split into sections.</dd>
+    <dt>Generates</dt><dd>Nothing for the grid. Flags are rules: a section that cites a single source; a source cited only once. "Off-topic source" is the one flag that needs a cheap model check (does this page's title fit the topic?).</dd>
+    <dt>Stored as</dt><dd>Nothing new. It's a view.</dd>
+    <dt>Good for</dt><dd>Verification. Deciding what to read first, and what not to trust.</dd>
+  </dl>
+  <div class="demo">
+    <div class="demo-label">Demo <span class="note">(citation counts per section of this article; hover a column number for the source)</span></div>
+    <div class="srcmap"><table class="heat" id="heat"></table></div>
+    <div class="flags" id="flags"></div>
+    <div class="srclist" id="srclist"></div>
+  </div>
+</section>
+
+<!-- 8 ---------------------------------------------------------------- -->
+<section class="option" id="o8">
+  <div class="opt-head"><span class="opt-num">8</span><h2>Step-by-step slides with self-checks</h2><span class="tag llm">One extra model pass</span></div>
+  <p class="opt-intro">One idea per slide, one simple visual, and a question to check yourself before moving on. Segmenting and pre-training pace the material.<cite data-n="7"></cite><cite data-n="8"></cite> The self-checks are the article's metacognition advice: check your understanding against what you knew before.<cite data-n="8"></cite></p>
+  <dl class="how">
+    <dt>Reads</dt><dd>The final article with its citations; for an overview deck, the summary of option 1.</dd>
+    <dt>Generates</dt><dd>One call returning <code>[{title, point, visual: {kind, data}, check: {q, a}, cites}]</code>. <code>visual.kind</code> picks from a small set the renderer knows (bars, chunks, two channels, icon list), so the model never draws.</dd>
+    <dt>Stored as</dt><dd>A new document kind, <code>slides</code>, with the JSON. A round table could get a deck per report.</dd>
+    <dt>Good for</dt><dd>Novices meeting a concept for the first time; teaching it to someone else.</dd>
+  </dl>
+  <div class="demo">
+    <div class="demo-label">Demo <span class="note">(six slides written by hand from the article)</span></div>
+    <div class="deck" id="deck"></div>
+    <div class="deck-nav"><button id="prev">← Back</button><div class="dots" id="dots"></div><button class="primary" id="next">Next →</button></div>
+  </div>
+</section>
+
+<!-- 9 ---------------------------------------------------------------- -->
+<section class="option" id="o9">
+  <div class="opt-head"><span class="opt-num">9</span><h2>Process flowchart</h2><span class="tag llm">One extra model pass</span></div>
+  <p class="opt-intro">Where the article describes a procedure, show it as one. This is the article's "practical workflow" for a visual learner working from STORM output, with the loop it implies made explicit.<cite data-n="14"></cite></p>
+  <dl class="how">
+    <dt>Reads</dt><dd>Sections that option 4 classifies as sequences.</dd>
+    <dt>Generates</dt><dd>One call per such section returning steps and decisions as JSON (or Mermaid text). The renderer lays them out; nothing is drawn by the model.</dd>
+    <dt>Stored as</dt><dd>A <code>flow</code> document kind attached to its section.</dd>
+    <dt>Good for</dt><dd>"What do I do, in what order?"</dd>
+    <dt>Watch out</dt><dd>Flowcharts are schematic. Keep them short and label every step in plain words.<cite data-n="11"></cite></dd>
+  </dl>
+  <div class="demo">
+    <div class="demo-label">Demo <span class="note">(steps extracted by hand from "Applying Visual Methods to STORM Output")</span></div>
+    <div class="flow">
+      <div class="step"><span class="no">1</span><b>Run STORM</b>Topic in, article, outline and sources out.</div>
+      <div class="step"><span class="no">2</span><b>Open the outline first</b>Not the prose: the outline is the topic's skeleton.<cite data-n="14"></cite></div>
+      <div class="step"><span class="no">3</span><b>Draw it as a mind map</b>Topic in the middle, sections as branches (option 2).</div>
+      <div class="step endrow"><span class="no">4</span><b>Read one section</b>Only one; then stop.</div>
+      <div class="step done last"><span class="no">✓</span><b>Next section</b>Back to step 4 until every section is done.</div>
+      <div class="step decision rev"><span class="no">?</span><b>Does the map match the sources?</b>Generated content needs checking.<cite data-n="15"></cite></div>
+      <div class="step rev"><span class="no">6</span><b>Link nodes to sources</b>Each claim on the map points at its citation.<cite data-n="14"></cite></div>
+      <div class="step rev"><span class="no">5</span><b>Annotate the map</b>Add the section's key terms and how they relate.</div>
+    </div>
+    <p class="loopnote">The second row runs right to left. If the map and the sources disagree, fix the map from the source passage, then continue.</p>
+  </div>
+</section>
+
+</main>
+<footer class="wrap">Built from the stored data of session 20261124-1754 (citations as corrected on 24 Nov). Demos for options that would need a model pass contain content extracted by hand from the article, to show what the pass should produce.</footer>
+
+<script>
+const DATA = {"topic": "We are using a program by stanford called storm. It outputs a wall of text. What are better presentation options for visual learners trying to wrap their heads around a new concept", "sources": {"1": {"title": "GitHub - stanford-oval/storm at NAACL-2024-code-backup", "url": "https://github.com/stanford-oval/storm/tree/NAACL-2024-code-backup"}, "2": {"title": "storm/README.md at main \u00b7 stanford-oval/storm", "url": "https://github.com/stanford-oval/storm/blob/main/README.md"}, "3": {"title": "Let Your Ideas Flow: Using Flowcharts to Convey Methods and Implications of the Results in Laboratory Exercises, Articles, Posters, and Slide Presentations", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5969414"}, "4": {"title": "ChatGPT 4.0 and algor in generating concept maps: an observational study", "url": "https://link.springer.com/doi/10.1007/s00405-025-09255-6"}, "5": {"title": "Storm \u2192 Library Reference \u2192 Presentation Library \u2192 Presentations", "url": "https://storm-lang.org/Library_Reference/Presentation_Library/Presentations.html"}, "6": {"title": "direct.mit.edu/books/oa-monograph/chapter-pdf/2246288/c003000_9780262374309.pdf", "url": "https://direct.mit.edu/books/oa-monograph/chapter-pdf/2246288/c003000_9780262374309.pdf"}, "7": {"title": "Mayer\u2019s 12 Principles of Multimedia Learning", "url": "https://services.dartmouth.edu/TDClient/1806/Portal/KB/Article/171655/Mayer-s-12-Principles-of-Multimedia-Learning"}, "8": {"title": "Overview of Cognitive Science", "url": "https://sph.emory.edu/info/faculty-staff/rollins-teaching-learning-core/teaching-learning-principles/overview-cognitive"}, "9": {"title": "The effects of self\u2010explaining when learning with text or diagrams", "url": "https://onlinelibrary.wiley.com/doi/10.1207/s15516709cog2704_5"}, "10": {"title": "Cognitive activities in complex science text and diagrams", "url": "https://sciencedirect.com/science/article/pii/S0361476X0900040X"}, "11": {"title": "Learning from text with diagrams: Promoting mental model development and inference generation.", "url": "https://doi.apa.org/doi/10.1037/0022-0663.98.1.182"}, "12": {"title": "Specifying the boundary conditions of the multimedia effect: The influence of content and its distribution between text and pictures", "url": "https://pubmed.ncbi.nlm.nih.gov/30125352"}, "13": {"title": "Releases \u00b7 stanford-oval/storm", "url": "https://github.com/stanford-oval/storm/releases"}, "14": {"title": "Merge pull request #27 from stanford-oval/refactored-codebase-sync \u00b7 stanford-oval/storm@5d21c39", "url": "https://github.com/stanford-oval/storm/commit/5d21c393e64d8c877ae6a9db3a0df0a72a926b33"}, "15": {"title": "Generative Large Language Models for Knowledge Representation: A Systematic Review of Concept Map Generation", "url": "https://arxiv.org/html/2509.14554"}, "16": {"title": "raw.githubusercontent.com/stanford-oval/storm/main/README.md", "url": "https://raw.githubusercontent.com/stanford-oval/storm/main/README.md"}, "17": {"title": "GitHub - stanford-oval/storm: An LLM-powered knowledge curation system that researches a topic and generates a full-length report with citations.", "url": "https://github.com/stanford-oval/storm?tab=readme-ov-file"}}, "outline": [{"t": "Overview", "c": [{"t": "Definition and scope", "n": 0}, {"t": "Purpose of visual presentation for learning", "n": 0}, {"t": "Challenges of text-heavy outputs", "n": 0}]}, {"t": "Background", "c": [{"t": "Cognitive foundations", "n": 4}, {"t": "Learning styles and visual learners", "n": 3}, {"t": "Overview of Stanford STORM", "n": 10}]}, {"t": "Principles of Effective Visual Presentation", "c": [{"t": "Mayer's multimedia learning principles", "n": 11}, {"t": "Chunking and hierarchy", "n": 0}, {"t": "Spatial organization", "n": 0}, {"t": "Use of color, shape, and icons", "n": 0}, {"t": "Reducing extraneous information", "n": 0}, {"t": "Progressive disclosure", "n": 0}, {"t": "Diagram design considerations", "n": 3}]}, {"t": "Evidence on Text Versus Visual Presentation", "c": [{"t": "Illustrated versus non-illustrated text", "n": 0}, {"t": "Diagrams and deeper comprehension", "n": 0}, {"t": "Learner prior knowledge and novice needs", "n": 0}, {"t": "How learners allocate attention to text and diagrams", "n": 0}, {"t": "Contested findings and replication debates", "n": 3}, {"t": "Gaps in the research", "n": 2}]}, {"t": "Text-to-Visual Transformation Approaches", "c": [{"t": "Manual restructuring", "n": 3}, {"t": "Automated and AI-assisted conversion", "n": 7}]}, {"t": "Visual Formats for Conceptual Understanding", "c": [{"t": "Matching format to relationship type", "n": 4}, {"t": "Mind maps", "n": 2}, {"t": "Concept maps", "n": 2}, {"t": "Flowcharts and process diagrams", "n": 0}, {"t": "Timelines", "n": 0}, {"t": "Comparison tables and matrices", "n": 0}, {"t": "Hierarchical diagrams and tree structures", "n": 0}, {"t": "Knowledge graphs and network diagrams", "n": 0}, {"t": "Infographics", "n": 0}, {"t": "Sketchnotes and visual note-taking", "n": 0}, {"t": "Slide decks and storyboards", "n": 0}, {"t": "Interactive and collapsible outlines", "n": 0}]}, {"t": "Tools and Software", "c": [{"t": "Diagramming and mind-mapping tools", "n": 0}, {"t": "Presentation and infographic tools", "n": 0}, {"t": "Note-taking and knowledge management tools", "n": 0}, {"t": "Diagram-as-code tools", "n": 3}, {"t": "AI-enabled visualization tools", "n": 0}, {"t": "Browser-based and open-source options", "n": 0}]}, {"t": "Applying Visual Methods to STORM Output", "c": [{"t": "Parsing STORM article structure", "n": 3}, {"t": "Converting outlines to mind maps and tree diagrams", "n": 2}, {"t": "Extracting citations and sources into visual references", "n": 2}, {"t": "Building summary dashboards", "n": 0}, {"t": "Example workflow", "n": 2}, {"t": "Security and integration consid", "n": 0}]}], "outlineTruncated": true, "matrix": [{"t": "Lead (summary)", "c": {"1": 1, "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 1, "8": 1, "9": 2, "10": 2, "11": 2, "12": 1, "13": 1, "14": 1, "15": 1}}, {"t": "Overview", "c": {"6": 4, "9": 1, "3": 6, "11": 2, "10": 1, "4": 2, "5": 1}}, {"t": "Background", "c": {"11": 12, "9": 3}}, {"t": "Principles of Effective Visual Presentation", "c": {"7": 12, "8": 14, "11": 1}}, {"t": "Evidence on Text Versus Visual Presentation", "c": {"10": 13, "12": 4, "11": 1}}, {"t": "Text-to-Visual Transformation Approaches", "c": {"1": 1, "15": 8, "12": 4}}, {"t": "Visual Formats for Conceptual Understanding", "c": {"11": 15}}, {"t": "Tools and Software", "c": {"1": 2, "13": 3, "16": 1, "15": 8, "9": 2}}, {"t": "Applying Visual Methods to STORM Output", "c": {"2": 5, "17": 5, "14": 7}}], "perspectives": [{"name": "Cognitive psychologist (multimedia learning)", "desc": "Focuses on research such as dual-coding theory and Mayer's cognitive theory of multimedia learning, explaining why visuals paired with text can reduce cognitive load and improve comprehension for visual learners, and noting where the evidence is contested.", "qs": [{"q": "Based on Mayer's cognitive theory of multimedia learning, what is the core principle behind why combining visuals with text helps learners understand a new concept better than text alone, and how does this relate to dual-coding theory?", "a": "Core principle: According to Mayer's Cognitive Theory of Multimedia Learning, combining visuals with text helps learners because people have two separate channels for processing information, an auditory (verbal) channel and a visual (nonverbal) channel, and both can be used at once. Pictures and animations are perceived through the visual channel, while spoken words are perceived through the auditory channel. Nonverb", "s": "answered"}, {"q": "You mentioned the sources don't provide effect sizes. Where is the evidence for Mayer's principles most contested or inconsistent, and in particular, what do studies say about whether learners who identify as visual learners actually benefit more from visual-verbal presentations than others?", "a": "I cannot answer the question about visual learners based on the available information, and I can only partially address the question about where Mayer's principles are most contested.", "s": "gap"}, {"q": "Given that STORM output is long prose, what are the evidence-based guidelines for converting a long text into a visual format, such as concept maps, flowcharts, or annotated diagrams, and does the research suggest one format is more effective than others for a novice learning a new concept?", "a": "I can partially answer this question based on the gathered information, though the sources do not directly address the question of which visual format is most effective for novice learners.", "s": "partial"}]}, {"name": "Information visualization specialist", "desc": "Documents chart types, concept maps, mind maps, timelines, hierarchical trees, and network diagrams, with guidance on when each suits a given kind of knowledge relationship.", "qs": [{"q": "When STORM generates a long article for a new concept, what kinds of relationships between ideas tend to dominate the content, such as sequences of steps, hierarchies of categories, networks of interacting factors, or comparisons between alternatives?", "a": "I cannot fully answer the question of which relationship types \"dominate\" STORM's long-form output, because the gathered information describes STORM's architecture and pipeline rather than analyzing the content of its generated articles. However, the gathered sources do support some relevant points.", "s": "partial"}, {"q": "Beyond the outline's section hierarchy, do STORM-generated articles tend to have recurring entities or cross-references between sections, such as the same person, event, or concept appearing under several different headings, and if so, would a hierarchy view hide those connections?", "a": "I cannot fully answer the presentation-options part of this question based on the available information, and the gathered material does not directly address whether STORM articles contain recurring entities or cross-references between sections. Here is what the sources do and do not support.", "s": "partial"}, {"q": "For a reader new to a concept, is the main difficulty usually understanding what the concept is composed of (its parts and subtopics), or understanding how it relates to existing ideas and to other concepts, and does STORM's output currently make either of those easy to find?", "a": "I cannot fully answer the question of which difficulty is usually the main one for new readers, because the gathered information contains nothing about learning science, cognitive difficulty, or how readers typically approach new concepts. I can, however, describe what STORM's output structure does and does not make easy to find, based on the sources.", "s": "gap"}]}, {"name": "Basic fact writer", "desc": "Basic fact writer focusing on broadly covering the basic facts about the topic.", "qs": [{"q": "Could you give me a brief overview of what Stanford's STORM tool is and what it is designed to produce? I'd like to get the basic facts right before looking at how its output is presented.", "a": "STORM is a writing system developed at Stanford University and presented in a NAACL 2024 paper, \"Assisting in Writing Wikipedia-like Articles From Scratch with Large Language Models,\" by Yijia Shao, Yucheng Jiang, Theodore A. Kanell, Peter Xu, Omar Khattab, and Monica S. Lam [2][3].", "s": "answered"}, {"q": "Beyond the final article, does STORM return intermediate artifacts such as the generated outline, the list of references, or the simulated conversation transcripts, and if so, what format are those artifacts delivered in?", "a": "I cannot fully answer the presentation-options part of this request from the available information, since the gathered material covers only STORM's output artifacts and a path-handling security issue. The sources do answer the question about intermediate artifacts, and I address that below.", "s": "partial"}, {"q": "Does the final article output (storm_gen_article.txt) include inline citation markers that map to entries in url_to_info.json, and if so, how are those citations formatted in the plain-text file?", "a": "Yes, the final article output includes inline citation markers that map to entries in url_to_info.json, and the mapping is straightforward.", "s": "answered"}]}, {"name": "Instructional designer", "desc": "Covers practical presentation formats used in teaching, such as slide decks, storyboards, worked examples, and stepwise diagrams, and how to sequence them for learning new concepts.", "qs": [{"q": "When you present a new concept to visual learners, what is the single biggest difference you see between a wall of text and a version that works, and what learning outcome are you trying to achieve in those first few minutes?", "a": "The gathered information does not address STORM by name, nor does it describe how its wall-of-text output is structured, so I cannot say what specifically is wrong with that output. I can answer the general question about text versus diagrams, but the sources do not report a \"single biggest difference\" that observers see when presenting to visual learners, and they do not describe a presentation workflow, so that par", "s": "partial"}, {"q": "For a novice encountering a new concept, what sequencing of visual formats has worked best in your experience, for example starting with a simplified overview diagram and then adding detail, versus walking through a worked example step by step first?", "a": "I cannot answer the question about which visual sequencing approach has worked best in my experience, because the gathered information contains no first-hand accounts, teaching studies, or comparisons of learning outcomes for novices. I also cannot report on what has \"worked\" for visual learners, since none of the sources address learning science or pedagogy.", "s": "gap"}, {"q": "Since STORM's Outline Generation Module already produces a hierarchical outline before the article text, is there any documented way to render that outline as a stepwise visual sequence, such as a slide-by-slide or progressive-disclosure format, and do the sources say whether the outline is ever presented to readers separately from the article body?", "a": "The gathered information does not document any way to render STORM's outline as a stepwise visual sequence (such as slides or progressive disclosure), nor does it state whether the outline is ever presented to readers separately from the article body.", "s": "gap"}]}]};
+
+// ---- citations
+const SRC = DATA.sources;
+const FLAGGED = new Set(["5"]);
+function cite(n) {
+  const s = SRC[n];
+  if (!s) return "";
+  return `<cite class="c${FLAGGED.has(String(n)) ? " flag" : ""}"><a href="${s.url}" target="_blank" rel="noreferrer" title="[${n}] ${s.title.replace(/"/g, "&quot;")}">${n}</a></cite>`;
+}
+function fillCites(root = document) {
+  root.querySelectorAll("cite[data-n]").forEach((el) => { el.outerHTML = cite(el.dataset.n); });
+}
+const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+document.getElementById("topic").textContent = DATA.topic;
+
+// ---- 1 answer first
+const TAKEAWAYS = [
+  ["Words plus well-designed visuals beat words alone.", "People process information through a visual and a verbal channel; Mayer's multimedia theory adds that working memory is limited and learners must actively integrate both.", [6, 7, 8], "Summary, Principles"],
+  ["Simple beats detailed.", "Simplified diagrams that clearly showed key functional relationships produced the strongest learning; detailed diagrams did about as well as text alone.", [11], "Visual Formats"],
+  ["Match the visual to the learner.", "Novices need simple, explicit visuals; schematic formats such as flowcharts and Venn diagrams require knowing abstract conventions.", [11], "Background"],
+  ["Learners skip diagrams unless prompted.", "Readers spent about 32.5 minutes in text and 7.5 in diagrams, yet diagrams prompted more inferences and higher-level strategies, so visuals need signalling.", [10], "Evidence"],
+  ["STORM already produces the raw material.", "Its pipeline writes a hierarchical outline, research conversations and a citation index, which can drive mind maps, perspective views and source links without new research.", [2, 14], "Applying to STORM"],
+  ["Generated visuals need checking.", "LLM-made concept maps are promising but their validity and reliability are not established; check them against the cited sources.", [15], "Text-to-Visual"],
+];
+document.getElementById("takeaways").innerHTML = TAKEAWAYS.map(([t, more, cs, from], i) =>
+  `<details class="take"><summary><span class="n">${i + 1}</span><span><b>${t}</b> ${cs.map(cite).join("")}</span></summary>
+   <div class="more">${more}<div class="from">From the article's section: ${from}</div></div></details>`).join("");
+
+// ---- 2 mind map
+const COLORS = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "#b23a6b", "#4a5bb4", "#2e7d32"];
+document.getElementById("mindmap").innerHTML = DATA.outline.map((b, i) => {
+  const col = COLORS[i % COLORS.length];
+  const deep = b.c.reduce((n, c) => n + c.n, 0);
+  return `<div class="mm-branch${i === 6 ? " open" : ""}">
+    <div><div class="mm-node" style="border-color:${col}"><span>${esc(b.t)}</span><span class="count">${b.c.length}${deep ? " · " + deep + " deeper" : ""}</span></div>
+    <div class="mm-children">${b.c.map((c) => `<div class="mm-child" style="border-color:${col}">${esc(c.t)}${c.n ? ` <span class="sub">(${c.n} more)</span>` : ""}</div>`).join("")}</div></div></div>`;
+}).join("");
+document.querySelectorAll(".mm-node").forEach((n) => n.addEventListener("click", () => n.closest(".mm-branch").classList.toggle("open")));
+const branches = DATA.outline.length, leaves = DATA.outline.reduce((n, b) => n + b.c.length, 0);
+document.getElementById("outline-note").innerHTML =
+  `<b>What the map shows that the prose hides:</b> ${branches} main branches and ${leaves} sub-topics. The outline ends mid-word ("…integration consid") and its last branch has subsections the article never wrote: the outline model ran out of tokens. The limit has since been raised. A rendered outline makes a gap like this visible at once.`;
+
+// ---- 3 concept map
+const NODES = {
+  dual: [120, 60, "Dual coding theory", "t"], chan: [120, 190, "Visual + verbal channels", "t"],
+  mayer: [370, 60, "Mayer's multimedia theory", "t"], wm: [370, 190, "Limited working memory", "t"],
+  seg: [370, 320, "Chunk & segment content", "d"], simp: [630, 190, "Simplified diagrams", "d"],
+  detail: [630, 60, "Detailed diagrams", "d"], infer: [630, 320, "Integration inferences", "l"],
+  model: [630, 450, "Deeper mental model", "l"], novice: [120, 320, "Novice learners", "l"],
+  explicit: [370, 450, "Simple, explicit visuals", "d"], schem: [120, 450, "Schematic formats", "d"],
+  storm: [880, 60, "STORM", "s"], outline: [880, 190, "Hierarchical outline", "s"],
+  mm: [880, 320, "Mind map / tree", "s"], llm: [880, 450, "LLM concept maps", "s"],
+};
+const FILL = { t: ["#d9e5f5", "#1f6fb2"], d: ["#fbe3d2", "#c0612b"], l: ["#dcefe9", "#2c8f8f"], s: ["#e7e0f0", "#6a4c93"] };
+const EDGES = [
+  ["dual", "chan", "explains", 6], ["mayer", "dual", "builds on", 8], ["mayer", "wm", "assumes", 8],
+  ["wm", "seg", "calls for", 7], ["simp", "detail", "outperform", 11], ["simp", "infer", "prompt", 11],
+  ["infer", "model", "build", 11], ["novice", "explicit", "need", 11], ["schem", "novice", "hard for", 11],
+  ["explicit", "simp", "e.g.", 11], ["storm", "outline", "produces", 2], ["outline", "mm", "converts to", 14],
+  ["storm", "llm", "feeds", 15, [560, 255]],
+];
+const svg = document.getElementById("cmap");
+const W = 172, H = 44;
+let html = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa3b5"/></marker></defs>`;
+function anchor(a, b) { // where the line from a toward b leaves a's box
+  const [ax, ay] = a, [bx, by] = b, dx = bx - ax, dy = by - ay;
+  const sx = Math.abs(dx) / (W / 2), sy = Math.abs(dy) / (H / 2), s = Math.max(sx, sy) || 1;
+  return [ax + dx / s, ay + dy / s];
+}
+EDGES.forEach(([f, t, label, n, bend]) => {
+  const A = NODES[f], B = NODES[t];
+  // A bent edge runs through a control point, to pass between columns instead of through nodes.
+  const [x1, y1] = anchor(A, bend || B), [x2, y2] = anchor(B, bend || A);
+  const d = bend ? `M${x1},${y1} Q${bend[0]},${bend[1]} ${x2},${y2}` : `M${x1},${y1} L${x2},${y2}`;
+  // A bent edge's label sits three quarters along, where the curve runs between columns.
+  const q = (a, c, b, t) => (1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * b;
+  const mx = bend ? q(x1, bend[0], x2, 0.75) : (x1 + x2) / 2;
+  const my = bend ? q(y1, bend[1], y2, 0.75) + 14 : (y1 + y2) / 2;
+  html += `<g class="edge" data-f="${f}" data-t="${t}"><title>${label} [${n}] ${SRC[n].title}</title><path d="${d}" marker-end="url(#ar)"/><text x="${mx}" y="${my - 4}" text-anchor="middle">${label} [${n}]</text></g>`;
+});
+Object.entries(NODES).forEach(([id, [x, y, label, kind]]) => {
+  const [bg, st] = FILL[kind];
+  html += `<g class="node" data-id="${id}"><rect x="${x - W / 2}" y="${y - H / 2}" width="${W}" height="${H}" rx="10" fill="${bg}" stroke="${st}" stroke-width="2"/><text x="${x}" y="${y + 4.5}" text-anchor="middle">${label}</text></g>`;
+});
+svg.innerHTML = html;
+let focus = null;
+svg.querySelectorAll(".node").forEach((g) => g.addEventListener("click", () => {
+  focus = focus === g.dataset.id ? null : g.dataset.id;
+  const linked = new Set([focus]);
+  svg.querySelectorAll(".edge").forEach((e) => {
+    const on = !focus || e.dataset.f === focus || e.dataset.t === focus;
+    if (focus && on) { linked.add(e.dataset.f); linked.add(e.dataset.t); }
+    e.classList.toggle("dim", !on); e.classList.toggle("hot", !!focus && on);
+  });
+  svg.querySelectorAll(".node").forEach((n) => n.classList.toggle("dim", !!focus && !linked.has(n.dataset.id)));
+}));
+
+// ---- 4 format assignment for this article's sections
+const ASSIGN = [
+  ["Background", "Simplified labelled diagram", "a mechanism: how diagrams help comprehension"],
+  ["Principles of Effective Visual Presentation", "Icon list / cards", "twelve parallel principles"],
+  ["Evidence on Text Versus Visual Presentation", "Evidence dashboard (5)", "numbers from studies"],
+  ["Text-to-Visual Transformation Approaches", "Concept map (3)", "methods that depend on each other"],
+  ["Visual Formats for Conceptual Understanding", "Comparison table (this one)", "formats compared"],
+  ["Applying Visual Methods to STORM Output", "Flowchart (9)", "a procedure"],
+];
+document.getElementById("assign").innerHTML =
+  `<div style="grid-column:1/-1;background:none;border:none;padding:0 0 2px;font-weight:600">Applied to this article's sections:</div>` +
+  ASSIGN.map(([s, f, why]) => `<div><b>${f}</b>${s}<br><span style="color:var(--muted)">${why}</span></div>`).join("");
+
+// ---- 5 evidence dashboard
+const STATS = [
+  ["Correct answers, explicit questions", [["Diagrams", 80, "%"], ["Text", 56, "%"]], 9, "circulatory-system study", true],
+  ["Correct answers, hard inference questions", [["Diagrams", 78.3, "%"], ["Text", 46.6, "%"]], 9, "same study; the largest gap", true],
+  ["Mental-model improvement", [["Text + diagrams", 0.79, ""], ["Text only", 0.48, ""]], 11, "mean improvement score", true],
+  ["Minutes spent while studying", [["In text", 32.5, " min"], ["In diagrams", 7.5, " min"]], 10, "diagram time did not predict scores; this claim is not in the stored passages, so it would be flagged", false],
+  ["What learners commented on", [["Explanatory labels", 61, "%"], ["Captions", 52, "%"], ["Process arrows", 13, "%"], ["Symbols", 7, "%"]], 10, "share of each element verbalized", true],
+  ["Reading strategies: diagrams vs text", [["High-level, diagrams", 34, "%"], ["High-level, text", 26, "%"], ["Low-level, diagrams", 21, "%"], ["Low-level, text", 36, "%"]], 10, "diagrams invite deeper processing", true],
+];
+document.getElementById("stats").innerHTML = STATS.map(([t, series, n, note, inSource]) => {
+  const max = Math.max(...series.map((s) => s[1]));
+  return `<div class="stat"><h3>${t}</h3>${series.map(([l, v, u], i) =>
+    `<div class="bar"><span>${l}</span><div class="track"><div class="fill" style="width:${(v / max) * 100}%;background:${i % 2 ? "#9fb3dc" : "var(--primary)"}"></div></div><span class="val">${v}${u}</span></div>`).join("")}
+    <div class="src">${note} ${cite(n)} ${inSource ? '<span class="verified">in source</span>' : '<span class="verified" style="color:var(--warn);background:var(--warn-soft)">not in stored passages</span>'}</div></div>`;
+}).join("");
+
+// ---- 6 research coverage
+const ST = { answered: "Answered", partial: "Partly answered", gap: "Not in the sources" };
+const all = DATA.perspectives.flatMap((p) => p.qs);
+const count = (s) => all.filter((q) => q.s === s).length;
+document.getElementById("lens-summary").innerHTML =
+  `<div class="meter">${["answered", "partial", "gap"].map((s) => `<div style="width:${(count(s) / all.length) * 100}%;background:${s === "answered" ? "var(--ok)" : s === "partial" ? "#e0a55c" : "var(--bad)"}"></div>`).join("")}</div>
+   <span><b>${count("answered")}</b> answered · <b>${count("partial")}</b> partly · <b>${count("gap")}</b> not in the sources, out of ${all.length} questions</span>`;
+document.getElementById("lens").innerHTML = DATA.perspectives.map((p) =>
+  `<div class="lens-col"><h3>${esc(p.name)}</h3><div class="desc">${esc(p.desc.slice(0, 150))}${p.desc.length > 150 ? "…" : ""}</div>
+   ${p.qs.map((q) => `<details class="q ${q.s}"><summary><span class="st">${ST[q.s]}</span>${esc(q.q.slice(0, 150))}${q.q.length > 150 ? "…" : ""}</summary><div class="ans">${esc(q.a)}</div></details>`).join("")}</div>`).join("");
+
+// ---- 7 source map
+const used = [...new Set(DATA.matrix.flatMap((r) => Object.keys(r.c)))].map(Number).sort((a, b) => a - b);
+const maxCell = Math.max(...DATA.matrix.flatMap((r) => Object.values(r.c)));
+document.getElementById("heat").innerHTML =
+  `<tr><th></th>${used.map((n) => `<th class="col">${cite(n)}</th>`).join("")}</tr>` +
+  DATA.matrix.map((r) => `<tr><th class="sec">${esc(r.t)}</th>${used.map((n) => {
+    const v = r.c[n] || 0;
+    const a = v ? 0.15 + 0.85 * (v / maxCell) : 0;
+    const flag = n === 5 && v;
+    return `<td class="${flag ? "flagcell" : ""}" style="background:${v ? `rgba(63,95,168,${a})` : "#f1eee7"};color:${a > 0.55 ? "#fff" : "#1f2430"}" title="${esc(r.t)}: [${n}] cited ${v}×">${v || ""}</td>`;
+  }).join("")}</tr>`).join("");
+document.getElementById("flags").innerHTML = [
+  ["bad", `${cite(5)} <b>Off-topic source.</b> storm-lang.org is a different project named Storm, a programming language. The Overview's claim that "STORM's underlying programming environment includes a <code>presentation</code> block for creating slides" comes from it and is wrong.`],
+  ["warn", `<b>Single-source sections.</b> "Visual Formats for Conceptual Understanding" cites only ${cite(11)} (15 times), and "Background" cites it 12 of 15 times. Much of the article rests on one 2006 study.`],
+  ["warn", `<b>Two sources carry a section each.</b> ${cite(7)} and ${cite(8)}, a teaching-centre summary and a course overview, carry 26 of the 27 citations in "Principles"; ${cite(10)} carries 13 of 18 citations in "Evidence".`],
+].map(([k, t]) => `<div class="flagline ${k}">${t}</div>`).join("");
+document.getElementById("srclist").innerHTML = used.map((n) => `<div>${cite(n)} ${esc(SRC[n].title.slice(0, 95))}</div>`).join("");
+
+// ---- 8 slides
+const SLIDES = [
+  ["The problem with a wall of text", "Working memory holds roughly five to seven chunks at once. A 37,000-character article asks for far more.", [8],
+    `<div class="chunks">${Array.from({ length: 7 }, () => "<span></span>").join("")}${Array.from({ length: 9 }, () => '<span class="over"></span>').join("")}</div><div style="font-size:12px;color:var(--muted);margin-top:6px">7 chunks fit; the rest spill over</div>`,
+    "Why does chunking the article help, according to this slide?", "Because working memory only holds about 5–7 chunks; smaller pieces fit."],
+  ["Two channels, used together", "We process words and pictures in separate but connected systems. Using both, instead of words alone, spreads the load.", [6, 7],
+    `<div class="twochan"><div class="b" style="border-color:var(--c1)">Words</div><div>+</div><div class="b" style="border-color:var(--c2)">Pictures</div><div>→</div><div class="b" style="border-color:var(--c3)">Integrated understanding</div></div>`,
+    "Name the theory behind 'two channels'.", "Dual coding theory (Paivio), built on by Mayer's multimedia theory."],
+  ["Simple beats detailed", "Simplified diagrams that show the key relationships taught best. Detailed diagrams did no better than text.", [11],
+    `<div class="bar"><span>Simplified</span><div class="track"><div class="fill" style="width:92%;background:var(--ok)"></div></div><span class="val">best</span></div><div class="bar"><span>Detailed</span><div class="track"><div class="fill" style="width:48%;background:#9fb3dc"></div></div><span class="val">≈ text</span></div><div class="bar"><span>Text only</span><div class="track"><div class="fill" style="width:46%;background:#9fb3dc"></div></div><span class="val">baseline</span></div>`,
+    "Why did simplified diagrams do better?", "They prompted more integration inferences, which build a deeper mental model."],
+  ["Match the visual to the learner", "Newcomers need explicit visuals. Flowcharts and Venn diagrams assume you already know their conventions.", [11],
+    `<div class="twochan" style="grid-template-columns:1fr 40px 1fr"><div class="b" style="border-color:var(--c3)">Novice → simple, explicit picture</div><div></div><div class="b" style="border-color:var(--c4)">Expert → detailed, schematic</div></div>`,
+    "Would you give a beginner a dense flowchart?", "No: schematic formats require knowing abstract conventions; start simple."],
+  ["People skip the diagrams", "Learners spent 32.5 minutes in text and 7.5 in diagrams, though diagrams led to more inferences. Visuals need to be signalled.", [10, 7],
+    `<div class="bar"><span>Text</span><div class="track"><div class="fill" style="width:100%;background:var(--primary)"></div></div><span class="val">32.5</span></div><div class="bar"><span>Diagrams</span><div class="track"><div class="fill" style="width:23%;background:#9fb3dc"></div></div><span class="val">7.5</span></div>`,
+    "What's the design lesson?", "Point learners at the visual (signalling) and keep it next to the words it explains."],
+  ["Use what STORM already makes", "The outline becomes a mind map, the research a perspective view, the citations a source map. No new research needed.", [14, 2],
+    `<div class="twochan"><div class="b" style="border-color:var(--c4)">Outline</div><div>→</div><div class="b" style="border-color:var(--c4)">Mind map</div><div>·</div><div class="b" style="border-color:var(--c4)">Citations → source map</div></div>`,
+    "What should you open first after a STORM run?", "The outline, before the prose."],
+];
+const deck = document.getElementById("deck"), dots = document.getElementById("dots");
+deck.innerHTML = SLIDES.map(([t, p, cs, vis, q, a], i) =>
+  `<div class="slide${i ? "" : " on"}"><div class="k">${i + 1} / ${SLIDES.length}</div><h3>${t}</h3><p class="point">${p} ${cs.map(cite).join("")}</p><div class="visual">${vis}</div>
+   <div class="check"><b>Check yourself:</b> ${q}<br><button>Show answer</button><div class="reveal">${a}</div></div></div>`).join("");
+dots.innerHTML = SLIDES.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("");
+let at = 0;
+function show(i) {
+  at = Math.max(0, Math.min(SLIDES.length - 1, i));
+  deck.querySelectorAll(".slide").forEach((s, j) => s.classList.toggle("on", j === at));
+  dots.querySelectorAll("i").forEach((d, j) => d.classList.toggle("on", j === at));
+}
+document.getElementById("prev").onclick = () => show(at - 1);
+document.getElementById("next").onclick = () => show(at + 1);
+deck.querySelectorAll(".check button").forEach((b) => b.onclick = () => b.parentElement.classList.add("shown"));
+
+fillCites();
+</script>
+</body>
+</html>

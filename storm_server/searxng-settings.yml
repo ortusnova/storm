@@ -1,0 +1,25 @@
+use_default_settings: true
+
+server:
+  secret_key: "__SECRET_KEY__"
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json
+
+# STORM sends bursts of searches; engines answer those with CAPTCHAs and rate limits
+# (DuckDuckGo and Google CSE both block for hours). With several engines on, one
+# blocked engine still leaves results.
+engines:
+  - name: bing
+    disabled: false
+  - name: yahoo
+    disabled: false
+  - name: mojeek
+    disabled: false
+  - name: google
+    disabled: false

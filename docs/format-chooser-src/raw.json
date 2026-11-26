@@ -1,0 +1,1759 @@
+{
+ "sections": {
+  "summary": {
+   "section_gist": "Visual formats can help learners absorb dense STORM-style articles, but benefits depend on design and learner expertise, so visuals should be paired with concise text and checked against sources.",
+   "blocks": [
+    {
+     "subsection": "Introduction",
+     "format": "lead",
+     "why": "The section opens as a whole-article summary, so a one-sentence answer plus key takeaways fits best.",
+     "data": {
+      "answer": "Turning dense STORM-style articles into visuals can help visual learners, but only when the visuals are well designed and suit the learner.",
+      "takeaways": [
+       {
+        "text": "STORM writes Wikipedia-style articles from Internet research, and its dense output is hard for visual learners to absorb.",
+        "cites": [
+         1,
+         2
+        ]
+       },
+       {
+        "text": "Options include flowcharts, concept maps, comic-style explanations, and slides that restructure text into more accessible forms.",
+        "cites": [
+         3,
+         4,
+         5
+        ]
+       },
+       {
+        "text": "Dual coding theory and Mayer's multimedia theory explain why words plus well-designed visuals usually beat words alone.",
+        "cites": [
+         6,
+         7,
+         8
+        ]
+       },
+       {
+        "text": "In one experiment, diagram learners answered 80% of explicit questions correctly versus 56% for text learners.",
+        "cites": [
+         9
+        ]
+       },
+       {
+        "text": "Benefits depend on design and learner: simple diagrams work better than detailed ones, and novices need simple, explicit visuals.",
+        "cites": [
+         11
+        ]
+       },
+       {
+        "text": "STORM's outline and intermediate files can feed mind maps, hierarchy diagrams, or slides; LLM-made visuals must be checked against sources.",
+        "cites": [
+         13,
+         14,
+         15
+        ]
+       },
+       {
+        "text": "A suggested approach is pairing a visual with a concise text summary instead of replacing the text.",
+        "cites": [
+         6,
+         9
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "_seconds": 4.0
+  },
+  "Overview": {
+   "section_gist": "Visuals help new learners because words and images are processed by linked systems, but the right visual format depends on the audience and content, and several options can restructure dense text.",
+   "blocks": [
+    {
+     "subsection": "Introduction",
+     "format": "lead",
+     "why": "The introduction summarizes the whole section's purpose and main points, which fits an opening summary.",
+     "data": {
+      "answer": "Visual formats can make dense, text-heavy articles easier to learn from, and several presentation options can convert text into visuals.",
+      "takeaways": [
+       {
+        "text": "Text-only long-form tools can be hard to use for people who learn best through visuals.",
+        "cites": []
+       },
+       {
+        "text": "The brain processes words and images through different but connected systems.",
+        "cites": [
+         6
+        ]
+       },
+       {
+        "text": "In one study, diagram learners answered 80% of explicit questions correctly versus 56% for text learners.",
+        "cites": [
+         9
+        ]
+       },
+       {
+        "text": "Visuals are not all equally effective; complexity should match the audience's familiarity with the topic.",
+        "cites": [
+         3,
+         11
+        ]
+       },
+       {
+        "text": "Options include flowcharts, concept maps, comic-style explanations, and slides.",
+        "cites": [
+         3,
+         4,
+         5
+        ]
+       },
+       {
+        "text": "Pairing a visual with a short text summary fits dual coding principles.",
+        "cites": [
+         6
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Why visual formats help",
+     "format": "evidence",
+     "why": "The subsection reports study findings with specific numbers on how visuals affect learning.",
+     "data": {
+      "findings": [
+       {
+        "title": "Diagrams vs. text on explicit questions (circulatory system)",
+        "series": [
+         {
+          "label": "Diagram learners",
+          "value": 80,
+          "unit": "% correct"
+         },
+         {
+          "label": "Text learners",
+          "value": 56,
+          "unit": "% correct"
+         }
+        ],
+        "note": "Participants learned about the human circulatory system from diagrams or from text.",
+        "cite": 9
+       },
+       {
+        "title": "Diagrams vs. text on difficult knowledge-inference questions",
+        "series": [
+         {
+          "label": "Diagram learners",
+          "value": 78.3,
+          "unit": "% correct"
+         },
+         {
+          "label": "Text learners",
+          "value": 46.6,
+          "unit": "% correct"
+         }
+        ],
+        "note": "The gap between diagram and text learners was largest on these harder questions.",
+        "cite": 9
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Matching the visual to the learner and the content",
+     "format": "callout",
+     "why": "The content is a set of cautions and limits: visuals are not all equally effective and need fitting to audience and content.",
+     "data": {
+      "kind": "caution",
+      "title": "Not every visual works for every learner",
+      "text": "Studies often measured memory, not deep comprehension. Abstract diagrams get harder to read. Match complexity to the audience, don't swap text and diagrams freely, and teach diagram conventions.",
+      "cites": [
+       11,
+       3,
+       10
+      ]
+     }
+    },
+    {
+     "subsection": "Presentation options",
+     "format": "cards",
+     "why": "Four parallel formats are offered as options for restructuring text, each described in the same way.",
+     "data": {
+      "cards": [
+       {
+        "title": "Flowcharts and flow diagrams",
+        "text": "Show processes and sequences. Well suited to procedural or pathway-based concepts.",
+        "cites": [
+         3
+        ]
+       },
+       {
+        "title": "Concept maps",
+        "text": "Lay out concepts, their relationships, and hierarchy. AI-generated maps varied in quality, so have someone who knows the subject review them.",
+        "cites": [
+         4
+        ]
+       },
+       {
+        "title": "Illustrated or comic-style explanations",
+        "text": "Comic strips on digestive anatomy improved students' recall of organ functions.",
+        "cites": [
+         3
+        ]
+       },
+       {
+        "title": "Slide presentations",
+        "text": "Break content into discrete, structured units. STORM's programming environment has a presentation block using the slide keyword and a chosen layout.",
+        "cites": [
+         5
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "_seconds": 7.7
+  },
+  "Background": {
+   "section_gist": "Diagrams can deepen learning when they are simple, clearly show key relationships, and fit the learner's prior knowledge, and pairing them with self-explanation may add further benefit.",
+   "blocks": [
+    {
+     "subsection": "Learning with text and diagrams",
+     "format": "flowchart",
+     "why": "The research story unfolds as a sequence from early studies to more recent findings.",
+     "data": {
+      "steps": [
+       {
+        "title": "Early studies",
+        "text": "Students learned more from illustrated text than text alone, mostly measured with memory tests like multiple-choice and fill-in-the-blank.",
+        "cites": [
+         11
+        ],
+        "decision": false
+       },
+       {
+        "title": "Gap in testing",
+        "text": "Deeper learning, shown by applying and transferring information, was not widely tested in early illustration research.",
+        "cites": [
+         11
+        ],
+        "decision": false
+       },
+       {
+        "title": "Studies testing both",
+        "text": "Illustrated text helped on tasks like visual production and component identification, but gave no comprehension advantage over text alone.",
+        "cites": [
+         11
+        ],
+        "decision": false
+       },
+       {
+        "title": "Recent work",
+        "text": "Diagrams can improve memory and understanding, helping learners build more accurate mental models, not just remember.",
+        "cites": [
+         11
+        ],
+        "decision": false
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Why representation matters",
+     "format": "concept_map",
+     "why": "The ideas cause and depend on each other: design, simplification, inferences, and learning.",
+     "data": {
+      "nodes": [
+       {
+        "id": "schematic",
+        "label": "Schematic diagrams"
+       },
+       {
+        "id": "conventions",
+        "label": "Abstract visual conventions"
+       },
+       {
+        "id": "complexity",
+        "label": "Diagram complexity"
+       },
+       {
+        "id": "design",
+        "label": "Clear depiction of key relationships"
+       },
+       {
+        "id": "simplified",
+        "label": "Simplified diagrams"
+       },
+       {
+        "id": "inference",
+        "label": "Integration inferences"
+       },
+       {
+        "id": "understanding",
+        "label": "Deep understanding"
+       },
+       {
+        "id": "match",
+        "label": "Match to information structure"
+       }
+      ],
+      "edges": [
+       {
+        "from": "schematic",
+        "to": "conventions",
+        "label": "require understanding of",
+        "cite": 11
+       },
+       {
+        "from": "complexity",
+        "to": "understanding",
+        "label": "shapes comprehension of",
+        "cite": 11
+       },
+       {
+        "from": "design",
+        "to": "simplified",
+        "label": "can lead to",
+        "cite": 11
+       },
+       {
+        "from": "simplified",
+        "to": "inference",
+        "label": "prompt more",
+        "cite": 11
+       },
+       {
+        "from": "inference",
+        "to": "understanding",
+        "label": "are needed to build",
+        "cite": 11
+       },
+       {
+        "from": "match",
+        "to": "design",
+        "label": "guides",
+        "cite": 9
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Prior knowledge and learner differences",
+     "format": "comparison",
+     "why": "Two learner groups are compared on the same attributes: what they need and what helps them.",
+     "data": {
+      "columns": [
+       "Text needs",
+       "Expected best diagrams"
+      ],
+      "rows": [
+       {
+        "label": "Novices (lower knowledge)",
+        "cells": [
+         "Clear and explicit materials",
+         "Simplified, explicit diagrams"
+        ],
+        "cites": [
+         11
+        ]
+       },
+       {
+        "label": "Strong domain knowledge",
+        "cells": [
+         "More challenging texts",
+         "More detailed and demanding materials"
+        ],
+        "cites": [
+         11
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Supporting strategies",
+     "format": "callout",
+     "why": "This is a single key point about pairing visuals with an active strategy.",
+     "data": {
+      "kind": "key_point",
+      "title": "Pair diagrams with self-explanation",
+      "text": "Explaining material to yourself works best when it helps you integrate text and graphics. Diagrams give salient feedback, which may strengthen self-explanation's benefits.",
+      "cites": [
+       9
+      ]
+     }
+    }
+   ],
+   "_seconds": 7.1
+  },
+  "Principles of Effective Visual Presentation": {
+   "section_gist": "People learn better from well-designed combinations of words and visuals, and Mayer's principles show how to cut clutter, pace content, build understanding, and support learners' awareness of their own thinking.",
+   "blocks": [
+    {
+     "subsection": "Introduction",
+     "format": "lead",
+     "why": "The introduction summarizes the whole section's main claim and key points, which suits an opening summary.",
+     "data": {
+      "answer": "Learners understand new concepts better from words combined with visuals than from dense text, and Mayer's 12 principles show how to design them.",
+      "takeaways": [
+       {
+        "text": "Dense blocks of text are among the least effective ways to convey a new concept.",
+        "cites": [
+         7
+        ]
+       },
+       {
+        "text": "Richard Mayer developed 12 principles for multimedia learning to maximize learning outcomes.",
+        "cites": [
+         7
+        ]
+       },
+       {
+        "text": "The central idea: people learn better from words plus visuals than from words alone.",
+        "cites": [
+         7
+        ]
+       },
+       {
+        "text": "The principles suggest concrete ways to restructure long, text-only material for new learners.",
+        "cites": [
+         7
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Why Visuals Help: The Cognitive Foundations",
+     "format": "cards",
+     "why": "Three parallel assumptions of the same theory explain why text walls are hard to learn from.",
+     "data": {
+      "cards": [
+       {
+        "title": "Dual channels",
+        "text": "People process information through a visual channel and an auditory channel, then integrate them in working memory. Balance information across both, using less text.",
+        "cites": [
+         8
+        ]
+       },
+       {
+        "title": "Limited capacity",
+        "text": "Working memory handles only about five to seven chunks at once. Focus on essentials, remove irrelevant material, use sized chunks, and help learners organize.",
+        "cites": [
+         8
+        ]
+       },
+       {
+        "title": "Active processing",
+        "text": "Learners must actively organize, integrate, and synthesize visual and verbal information. Presentations should invite engagement rather than simple reading.",
+        "cites": [
+         8
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Reducing Extraneous Load",
+     "format": "cards",
+     "why": "Five parallel principles share one goal: removing anything that burdens working memory without helping understanding.",
+     "data": {
+      "cards": [
+       {
+        "title": "Coherence",
+        "text": "Exclude extraneous information. Less is often more; include only the most relevant visuals.",
+        "cites": [
+         7
+        ]
+       },
+       {
+        "title": "Signaling",
+        "text": "Use color, contrast, and other cues to emphasize what matters, like highlighting bullet points as they are covered.",
+        "cites": [
+         7
+        ]
+       },
+       {
+        "title": "Redundancy",
+        "text": "Graphics with narration beat graphics, narration, and on-screen text together. A simple visual slide beats a text-heavy one.",
+        "cites": [
+         7
+        ]
+       },
+       {
+        "title": "Spatial contiguity",
+        "text": "Place related images and text close together, such as labels next to the part of the image they describe.",
+        "cites": [
+         7
+        ]
+       },
+       {
+        "title": "Temporal contiguity",
+        "text": "Show visual elements on screen at the same time they are explained, not before or after.",
+        "cites": [
+         7
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Managing Essential Processing",
+     "format": "cards",
+     "why": "Three parallel principles each handle how to deliver the material that truly must be learned.",
+     "data": {
+      "cards": [
+       {
+        "title": "Segmenting",
+        "text": "Present information in user-paced segments rather than one continuous unit, breaking longer content into shorter pieces.",
+        "cites": [
+         7
+        ]
+       },
+       {
+        "title": "Pre-training",
+        "text": "Introduce names, key concepts, and characteristics of the main ideas before the full explanation.",
+        "cites": [
+         8
+        ]
+       },
+       {
+        "title": "Modality",
+        "text": "When visuals are present, deliver words as narration rather than as on-screen text.",
+        "cites": [
+         8
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Fostering Deeper Understanding",
+     "format": "cards",
+     "why": "Four parallel principles share the aim of helping learners build and integrate mental models.",
+     "data": {
+      "cards": [
+       {
+        "title": "Multimedia",
+        "text": "Spoken words combined with images produce better learning than words alone.",
+        "cites": [
+         7
+        ]
+       },
+       {
+        "title": "Personalization",
+        "text": "A friendly, conversational style works better than a formal one, and any on-screen text should be kept simple.",
+        "cites": [
+         7
+        ]
+       },
+       {
+        "title": "Voice",
+        "text": "A human voice is preferred for narration.",
+        "cites": [
+         8
+        ]
+       },
+       {
+        "title": "Image",
+        "text": "A visible speaker doesn't automatically improve learning. Show the speaker when no text is on screen or when building trust matters; animations or images beat sentences of text.",
+        "cites": [
+         7
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Supporting Metacognition",
+     "format": "hub",
+     "why": "One central idea, metacognition, is supported by several surrounding methods.",
+     "data": {
+      "center": "Metacognition: awareness of your own thinking and how you learn",
+      "spokes": [
+       {
+        "label": "Activate prior knowledge",
+        "text": "Connect new concepts to common experiences.",
+        "cites": [
+         8
+        ]
+       },
+       {
+        "label": "Reflect in writing",
+        "text": "Give learners space to reflect in writing.",
+        "cites": [
+         8
+        ]
+       },
+       {
+        "label": "Assess before and after",
+        "text": "Pre-assess and post-assess learning.",
+        "cites": [
+         8
+        ]
+       },
+       {
+        "label": "Discuss misunderstandings",
+        "text": "Proactively talk through misunderstandings.",
+        "cites": [
+         8
+        ]
+       },
+       {
+        "label": "Scaffold with examples",
+        "text": "Support problem-solving with examples.",
+        "cites": [
+         8
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Common Practice and Its Limits",
+     "format": "callout",
+     "why": "This passage warns that a common practice falls short, which is a caution.",
+     "data": {
+      "kind": "caution",
+      "title": "Adding pictures to text is not enough",
+      "text": "Basic picture-plus-text combinations dominate many digital and print materials. The principles govern how visuals and words should be arranged, paced, and emphasized to truly support learning.",
+      "cites": [
+       11,
+       7
+      ]
+     }
+    }
+   ],
+   "_seconds": 10.3
+  },
+  "Evidence on Text Versus Visual Presentation": {
+   "section_gist": "Research on text versus diagrams is mixed: diagrams can deepen thinking, but learners underuse them, so how visuals are designed and paired with text matters.",
+   "blocks": [
+    {
+     "subsection": "Introduction",
+     "format": "callout",
+     "why": "The introduction raises a caution that visuals do not automatically beat text.",
+     "data": {
+      "kind": "caution",
+      "title": "Visuals are not a guaranteed fix",
+      "text": "Studies disagree: some show diagrams help, others show students struggle to understand them. Replacing text with visuals alone may not help; design and use matter.",
+      "cites": [
+       10
+      ]
+     }
+    },
+    {
+     "subsection": "Do Pictures Help? The Multimedia Effect",
+     "format": "cards",
+     "why": "Several parallel theories explain why text plus pictures might help learning.",
+     "data": {
+      "cards": [
+       {
+        "title": "Dual-coding theory",
+        "text": "One of several competing explanations for why combining text with pictures may improve learning.",
+        "cites": [
+         12
+        ]
+       },
+       {
+        "title": "Cognitive load theory",
+        "text": "Another explanation; it predicts different effects of text-picture overlap than other approaches.",
+        "cites": [
+         12
+        ]
+       },
+       {
+        "title": "Spatial overlap approach",
+        "text": "Assumes the kind of overlapping information, spatial or non-spatial, can change the outcome.",
+        "cites": [
+         12
+        ]
+       },
+       {
+        "title": "Computational efficacy approach",
+        "text": "A further explanation; the approaches make very different predictions about text-picture overlap.",
+        "cites": [
+         12
+        ]
+       },
+       {
+        "title": "Text-driven processing approach",
+        "text": "The fifth proposed explanation, also tested in text-only, picture-only and combined conditions.",
+        "cites": [
+         12
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "How Learners Actually Use Diagrams",
+     "format": "evidence",
+     "why": "The content is made of study numbers on time and attention given to diagrams.",
+     "data": {
+      "findings": [
+       {
+        "title": "Time spent in text versus diagrams",
+        "series": [
+         {
+          "label": "Text",
+          "value": 32.5,
+          "unit": "minutes (average)"
+         },
+         {
+          "label": "Diagrams",
+          "value": 7.5,
+          "unit": "minutes (average)"
+         }
+        ],
+        "note": "Time in diagrams was not significantly correlated with post-test mental model scores.",
+        "cite": 10
+       },
+       {
+        "title": "Share of diagram elements learners commented on",
+        "series": [
+         {
+          "label": "Captions",
+          "value": 52,
+          "unit": "%"
+         },
+         {
+          "label": "Explanatory labels",
+          "value": 61,
+          "unit": "%"
+         },
+         {
+          "label": "Process arrows",
+          "value": 13,
+          "unit": "%"
+         },
+         {
+          "label": "Symbols",
+          "value": 7,
+          "unit": "%"
+         }
+        ],
+        "note": "Participants verbalized something about roughly 78% of the images they could have viewed.",
+        "cite": 10
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Diagrams Can Promote Deeper Processing",
+     "format": "evidence",
+     "why": "The section reports percentages comparing strategies used in diagrams versus running text.",
+     "data": {
+      "findings": [
+       {
+        "title": "Inferences",
+        "series": [
+         {
+          "label": "Diagrams",
+          "value": 7,
+          "unit": "%"
+         },
+         {
+          "label": "Running text",
+          "value": 4,
+          "unit": "%"
+         }
+        ],
+        "note": "Diagram reading brought a higher proportion of inferences.",
+        "cite": 10
+       },
+       {
+        "title": "High-level strategies",
+        "series": [
+         {
+          "label": "Diagrams",
+          "value": 34,
+          "unit": "%"
+         },
+         {
+          "label": "Running text",
+          "value": 26,
+          "unit": "%"
+         }
+        ],
+        "note": "Diagrams encouraged more integrative, high-level activity.",
+        "cite": 10
+       },
+       {
+        "title": "Low-level strategies",
+        "series": [
+         {
+          "label": "Running text",
+          "value": 36,
+          "unit": "%"
+         },
+         {
+          "label": "Diagrams",
+          "value": 21,
+          "unit": "%"
+         }
+        ],
+        "note": "Running text was linked to more superficial strategies.",
+        "cite": 10
+       },
+       {
+        "title": "Word-reading difficulty",
+        "series": [
+         {
+          "label": "Running text",
+          "value": 12,
+          "unit": "%"
+         },
+         {
+          "label": "Diagrams",
+          "value": 6,
+          "unit": "%"
+         }
+        ],
+        "note": "Students often skipped or complained about diagrams, yet diagrams seemed to help.",
+        "cite": 10
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Learner Proficiency and Attention",
+     "format": "concept_map",
+     "why": "Ideas here depend on and lead to each other: proficiency, attention, and comprehension.",
+     "data": {
+      "nodes": [
+       {
+        "id": "prof",
+        "label": "Learner proficiency"
+       },
+       {
+        "id": "time",
+        "label": "Time studying visuals"
+       },
+       {
+        "id": "rel",
+        "label": "Attention to relevant regions"
+       },
+       {
+        "id": "seduc",
+        "label": "Time on seductive details"
+       },
+       {
+        "id": "vis",
+        "label": "Visual comprehension"
+       },
+       {
+        "id": "overall",
+        "label": "Overall text comprehension"
+       }
+      ],
+      "edges": [
+       {
+        "from": "prof",
+        "to": "time",
+        "label": "is linked to more",
+        "cite": 10
+       },
+       {
+        "from": "vis",
+        "to": "overall",
+        "label": "is associated with better",
+        "cite": 10
+       },
+       {
+        "from": "rel",
+        "to": "vis",
+        "label": "goes with good",
+        "cite": 10
+       },
+       {
+        "from": "seduc",
+        "to": "vis",
+        "label": "is lower when comprehension is good for",
+        "cite": 10
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Implications for Presenting Dense Text Output",
+     "format": "cards",
+     "why": "The section gives several parallel recommendations for presenting dense text.",
+     "data": {
+      "cards": [
+       {
+        "title": "Avoid a wall of text",
+        "text": "A large block of text is a weak default for learners trying to understand a new concept.",
+        "cites": [
+         10
+        ]
+       },
+       {
+        "title": "Support diagram use",
+        "text": "Diagrams may encourage inference and higher-level processing, but learners under-use them and may need support.",
+        "cites": [
+         10
+        ]
+       },
+       {
+        "title": "Treat design as a variable",
+        "text": "The format and design of a diagram, not just its presence, is worth considering.",
+        "cites": [
+         11
+        ]
+       },
+       {
+        "title": "Pair concise text with overlapping visuals",
+        "text": "This fits the multimedia approaches, though the theories differ on why and when it helps.",
+        "cites": [
+         12
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "_seconds": 10.6
+  },
+  "Text-to-Visual Transformation Approaches": {
+   "section_gist": "Long generated articles can be turned into visuals by restructuring them as concept maps, automating that step with LLMs or NLP tools, and pairing text with relevant pictures.",
+   "blocks": [
+    {
+     "subsection": "Introduction",
+     "format": "callout",
+     "why": "The introduction frames a problem and points to two directions, which suits a short key-point callout.",
+     "data": {
+      "kind": "key_point",
+      "title": "Long text is hard for visual learners",
+      "text": "Article-length output like STORM's is hard to absorb in one pass. Concept mapping and combined text-picture formats are the most relevant ways to make it more visual.",
+      "cites": [
+       1
+      ]
+     }
+    },
+    {
+     "subsection": "Concept Maps as a Visual Restructuring of Text",
+     "format": "flowchart",
+     "why": "The text gives a standard five-step procedure for building a concept map, which is a sequence.",
+     "data": {
+      "steps": [
+       {
+        "title": "Identify the domain",
+        "text": "Pick a specific knowledge domain to map.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       },
+       {
+        "title": "Compile key concepts",
+        "text": "Gather the important concepts in that domain.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       },
+       {
+        "title": "Organize hierarchically",
+        "text": "Arrange the concepts in a hierarchy.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       },
+       {
+        "title": "Add linking phrases",
+        "text": "Label the relationships between concepts with linking phrases.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       },
+       {
+        "title": "Revise the map",
+        "text": "Update the map to reflect additional insights.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Automating the Conversion with LLMs and NLP Pipelines",
+     "format": "tree",
+     "why": "The section lists several alternative automation approaches, each a branch under one goal, with a caveat.",
+     "data": {
+      "root": "Automating concept map creation",
+      "branches": [
+       {
+        "label": "Generative LLMs",
+        "children": [
+         {
+          "label": "Prompt-based extraction",
+          "note": "Feed a text passage plus a task-specific prompt asking for key concepts and their relationships, then draw the result as a diagram.",
+          "cites": [
+           15
+          ]
+         }
+        ]
+       },
+       {
+        "label": "Traditional NLP techniques",
+        "children": [
+         {
+          "label": "GT-D2G",
+          "note": "Weak-supervised graph generation: an NLP pipeline builds initial graphs and a graph translation model refines them iteratively.",
+          "cites": [
+           15
+          ]
+         },
+         {
+          "label": "Heuristic dependency parsing",
+          "note": "Extracts concepts (noun or adjective phrases) and relations (verbs), converts them to DOT and renders with Graphviz.",
+          "cites": [
+           15
+          ]
+         }
+        ]
+       },
+       {
+        "label": "Open issues",
+        "children": [
+         {
+          "label": "Validity and reliability",
+          "note": "Literature on LLM-generated maps is fragmented; check generated maps against the source text.",
+          "cites": [
+           15
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Pairing Text with Pictures",
+     "format": "hub",
+     "why": "One central idea, the multimedia effect, is explained by several competing accounts around it.",
+     "data": {
+      "center": "Multimedia effect: text plus pictures",
+      "spokes": [
+       {
+        "label": "Dual-coding",
+        "text": "One of several competing accounts of how text-picture overlap affects learning.",
+        "cites": [
+         12
+        ]
+       },
+       {
+        "label": "Cognitive load",
+        "text": "Another account making its own predictions about the benefits of overlap.",
+        "cites": [
+         12
+        ]
+       },
+       {
+        "label": "Spatial overlap",
+        "text": "Holds that spatial and non-spatial overlap can have different consequences for learning.",
+        "cites": [
+         12
+        ]
+       },
+       {
+        "label": "Computational efficacy",
+        "text": "Another competing account of text-picture overlap benefits.",
+        "cites": [
+         12
+        ]
+       },
+       {
+        "label": "Text-driven processing",
+        "text": "The fifth account; all five differ in what they predict about overlap.",
+        "cites": [
+         12
+        ]
+       },
+       {
+        "label": "Takeaway for learners",
+        "text": "Diagrams help most when they depict content the text also describes. The type of content, such as spatial layout versus appearance, may matter.",
+        "cites": [
+         12
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Practical Implications",
+     "format": "flowchart",
+     "why": "The text describes a workable pipeline as an ordered sequence of three steps.",
+     "data": {
+      "steps": [
+       {
+        "title": "Extract key ideas",
+        "text": "Pull key concepts and relationships from the generated text, manually or with an LLM or NLP tool.",
+        "cites": [
+         12
+        ],
+        "decision": false
+       },
+       {
+        "title": "Render a diagram",
+        "text": "Draw them as a hierarchical node-and-link diagram.",
+        "cites": [
+         12
+        ],
+        "decision": false
+       },
+       {
+        "title": "Keep text alongside",
+        "text": "Keep the relevant text next to the visual so the two reinforce each other.",
+        "cites": [
+         12
+        ],
+        "decision": false
+       }
+      ]
+     }
+    }
+   ],
+   "_seconds": 8.9
+  },
+  "Visual Formats for Conceptual Understanding": {
+   "section_gist": "Adding simple, well-designed diagrams to text helps learners build deeper understanding, but the best visual depends on how much the learner already knows.",
+   "blocks": [
+    {
+     "subsection": "Introduction",
+     "format": "lead",
+     "why": "The introduction gives the opening summary of the whole section's message.",
+     "data": {
+      "answer": "Adding diagrams to text can improve memory and understanding, but how a diagram is designed strongly affects how much it helps.",
+      "takeaways": [
+       {
+        "text": "Long text-only output is not always the most effective format for learners who benefit from visual information.",
+        "cites": [
+         11
+        ]
+       },
+       {
+        "text": "Research on multimedia learning shows diagrams added to text can improve both memory and understanding.",
+        "cites": [
+         11
+        ]
+       },
+       {
+        "text": "Simplified diagrams showing key functional relationships produced the strongest learning outcomes.",
+        "cites": [
+         11
+        ]
+       },
+       {
+        "text": "Abstract formats like flowcharts and Venn diagrams are harder to interpret for learners with less experience.",
+        "cites": [
+         11
+        ]
+       },
+       {
+        "text": "Condensing content into a few clean visuals is likely more useful than one cluttered, comprehensive figure.",
+        "cites": [
+         11
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Why Add Diagrams to Text",
+     "format": "evidence",
+     "why": "The subsection reports a study result with numbers comparing diagram and text-only learners.",
+     "data": {
+      "findings": [
+       {
+        "title": "Mental model improvement after studying a heart and circulatory system text",
+        "series": [
+         {
+          "label": "Text with diagrams",
+          "value": 0.79,
+          "unit": "M"
+         },
+         {
+          "label": "Text alone",
+          "value": 0.48,
+          "unit": "M"
+         }
+        ],
+        "note": "Diagram learners improved their mental models significantly more. Earlier studies mostly tested memory, not deeper understanding.",
+        "cite": 11
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Simplified Diagrams Over Detailed Ones",
+     "format": "comparison",
+     "why": "Three study conditions are compared on the same outcomes: learning, inferences and performance.",
+     "data": {
+      "columns": [
+       "Overall learning",
+       "Integration inferences",
+       "Performance vs. text-only"
+      ],
+      "rows": [
+       {
+        "label": "Simplified diagrams",
+        "cells": [
+         "Strongest outcomes",
+         "More integration inferences",
+         "Outperformed detailed diagrams on nearly every measure"
+        ],
+        "cites": [
+         11
+        ]
+       },
+       {
+        "label": "Detailed diagrams",
+        "cells": [
+         "Weaker than simplified",
+         "Fewer than simplified",
+         "Statistically comparable on general knowledge and text memory"
+        ],
+        "cites": [
+         11
+        ]
+       },
+       {
+        "label": "Text only",
+        "cells": [
+         "Baseline",
+         "Not stated in the text",
+         "Baseline"
+        ],
+        "cites": [
+         11
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Matching Visuals to the Learner",
+     "format": "concept_map",
+     "why": "The ideas depend on each other: schematic form, learner experience and interpretation are linked by cause and effect.",
+     "data": {
+      "nodes": [
+       {
+        "id": "schematic",
+        "label": "More schematic diagrams (Venn, flowchart)"
+       },
+       {
+        "id": "abstract",
+        "label": "Abstract relationships shown"
+       },
+       {
+        "id": "physical",
+        "label": "Physical relationships not preserved"
+       },
+       {
+        "id": "conventions",
+        "label": "Need to know visual conventions"
+       },
+       {
+        "id": "experience",
+        "label": "Prior experience"
+       },
+       {
+        "id": "structural",
+        "label": "Diagrams with explicit structural relations"
+       },
+       {
+        "id": "lowknow",
+        "label": "Lower-knowledge learners"
+       },
+       {
+        "id": "highknow",
+        "label": "Higher-knowledge learners"
+       }
+      ],
+      "edges": [
+       {
+        "from": "schematic",
+        "to": "abstract",
+        "label": "depict",
+        "cite": 11
+       },
+       {
+        "from": "schematic",
+        "to": "physical",
+        "label": "do not preserve",
+        "cite": 11
+       },
+       {
+        "from": "abstract",
+        "to": "conventions",
+        "label": "require readers to understand",
+        "cite": 11
+       },
+       {
+        "from": "experience",
+        "to": "conventions",
+        "label": "helps readers use",
+        "cite": 11
+       },
+       {
+        "from": "structural",
+        "to": "lowknow",
+        "label": "were hypothesized to better support",
+        "cite": 11
+       },
+       {
+        "from": "highknow",
+        "to": "lowknow",
+        "label": "improved mental models more than",
+        "cite": 11
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Practical Implications",
+     "format": "cards",
+     "why": "The subsection lists four parallel recommendations of the same kind.",
+     "data": {
+      "cards": [
+       {
+        "title": "Pair text with diagrams",
+        "text": "Don't rely on text alone, since diagrams improve mental model development.",
+        "cites": [
+         11
+        ]
+       },
+       {
+        "title": "Prefer simplified diagrams",
+        "text": "Highlight the essential relationships instead of exhaustive, highly detailed figures.",
+        "cites": [
+         11
+        ]
+       },
+       {
+        "title": "Prompt inference and integration",
+        "text": "Show how components relate functionally, because a diagram helps only if it guides comprehension processes.",
+        "cites": [
+         11
+        ]
+       },
+       {
+        "title": "Be cautious with abstract formats",
+        "text": "Newcomers may lack the experience to interpret flowcharts or Venn diagrams.",
+        "cites": [
+         11
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "_seconds": 9.6
+  },
+  "Tools and Software": {
+   "section_gist": "STORM writes long Wikipedia-style articles, and concept maps built by LLMs are a promising but still unproven way to turn that text into visuals.",
+   "blocks": [
+    {
+     "subsection": "STORM and Its Current Output Format",
+     "format": "hub",
+     "why": "One central tool, STORM, with several facts about its output and development radiating from it.",
+     "data": {
+      "center": "STORM",
+      "spokes": [
+       {
+        "label": "What it does",
+        "text": "A Stanford LLM system that writes Wikipedia-like articles from scratch using Internet search.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "label": "Output format",
+        "text": "A long-form, Wikipedia-style report: a 'wall of text' that can be hard for visual learners to absorb.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "label": "Current usefulness",
+        "text": "Not publication-ready, but experienced Wikipedia editors found it helpful in their pre-writing stage.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "label": "Planned improvements",
+        "text": "The team is developing abstractions for presentation formats beyond the report, plus human-in-the-loop curation.",
+        "cites": [
+         13,
+         16
+        ]
+       },
+       {
+        "label": "Extensibility",
+        "text": "The refactored codebase has defined interfaces for pipeline modules and data classes; users can customize it and contributions are welcomed.",
+        "cites": [
+         13
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Concept Maps as a Visual Alternative",
+     "format": "flowchart",
+     "why": "The text describes the ordered steps of building a concept map and then a practical workflow.",
+     "data": {
+      "steps": [
+       {
+        "title": "Identify the knowledge domain",
+        "text": "Decide what subject area the map will cover.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       },
+       {
+        "title": "Compile key concepts",
+        "text": "Gather the main ideas of the domain.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       },
+       {
+        "title": "Organize hierarchically",
+        "text": "Arrange the concepts into a hierarchy.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       },
+       {
+        "title": "Add linking phrases",
+        "text": "Use phrases to represent the relationships between concepts.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       },
+       {
+        "title": "Revise the map",
+        "text": "Refine the map after constructing it.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       },
+       {
+        "title": "Automate with an LLM",
+        "text": "Manual mapping needs effort, understanding and time. An LLM can extract and structure concepts from text instead.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       },
+       {
+        "title": "Convert STORM's article",
+        "text": "Pass the generated article to an LLM or dedicated tool that turns it into a map of concepts and relationships.",
+        "cites": [
+         15
+        ],
+        "decision": false
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Approaches to Automated Concept Map Generation",
+     "format": "comparison",
+     "why": "Three alternative approaches are compared on the same attributes: method, how it works, and notes.",
+     "data": {
+      "columns": [
+       "Method",
+       "How it works",
+       "Notes"
+      ],
+      "rows": [
+       {
+        "label": "Prompt-based LLM generation",
+        "cells": [
+         "Prompt an LLM to identify key concepts and their interconnections in a passage",
+         "Most accessible option for someone already working with STORM output"
+        ],
+        "cites": [
+         15
+        ]
+       },
+       {
+        "label": "Graph translation (GT-D2G)",
+        "cells": [
+         "NLP pipeline builds semantic-rich initial graphs; a graph translation model iteratively refines them",
+         "Weak supervision from downstream tasks; aims for concise, size-flexible graphs"
+        ],
+        "cites": [
+         15
+        ]
+       },
+       {
+        "label": "Heuristic NLP pipeline (Bayrak and Dal)",
+        "cells": [
+         "Dependency parsing extracts concepts (noun or adjective phrases) and relations (verbs); sentences converted to DOT and rendered with Graphviz",
+         "Designed for Turkish texts; produces hierarchical maps"
+        ],
+        "cites": [
+         15
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Limitations and Caveats",
+     "format": "callout",
+     "why": "The content is a caution about unproven validity and about not over-relying on diagrams.",
+     "data": {
+      "kind": "caution",
+      "title": "Check generated maps and keep the text",
+      "text": "Research on LLM-generated concept maps is fragmented, with limited evaluation of validity and reliability. Verify maps against the source article, and use diagrams alongside STORM text, not instead of it.",
+      "cites": [
+       15,
+       9
+      ]
+     }
+    }
+   ],
+   "_seconds": 7.8
+  },
+  "Applying Visual Methods to STORM Output": {
+   "section_gist": "STORM's structured intermediate files, especially its outline, can be turned into mind maps, diagrams, and source maps that make its dense articles easier for visual learners to use.",
+   "blocks": [
+    {
+     "subsection": "Why STORM Output Lends Itself to Visualization",
+     "format": "flowchart",
+     "why": "The content describes a two-stage pipeline in sequence, ending in why the outline is the natural starting point.",
+     "data": {
+      "steps": [
+       {
+        "title": "Pre-writing stage",
+        "text": "STORM does Internet-based research and generates a hierarchical outline.",
+        "cites": [
+         2,
+         17
+        ],
+        "decision": false
+       },
+       {
+        "title": "Writing stage",
+        "text": "STORM uses the outline and collected references to produce the full, citation-rich article.",
+        "cites": [
+         2,
+         17
+        ],
+        "decision": false
+       },
+       {
+        "title": "Result: dense text",
+        "text": "The finished article can read as a wall of text for visual learners.",
+        "cites": [
+         2,
+         17
+        ],
+        "decision": false
+       },
+       {
+        "title": "Start from the outline",
+        "text": "Because stage one yields a structured outline, visual learners can begin there instead of the prose.",
+        "cites": [],
+        "decision": false
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Starting From the Outline",
+     "format": "tree",
+     "why": "The content lists categories of ways to turn the outline files into visuals, with parts grouped under each.",
+     "data": {
+      "root": "Visualizing STORM's outline",
+      "branches": [
+       {
+        "label": "Outline files",
+        "children": [
+         {
+          "label": "storm_gen_outline.txt",
+          "note": "The refined outline, built from collected information and saved in the topic's output directory.",
+          "cites": [
+           14
+          ]
+         },
+         {
+          "label": "direct_gen_outline.txt",
+          "note": "Outline from the language model's own knowledge only, saved alongside the refined one.",
+          "cites": [
+           14
+          ]
+         }
+        ]
+       },
+       {
+        "label": "Visual formats",
+        "children": [
+         {
+          "label": "Mind map",
+          "note": "Topic is the center, headings are branches, subheadings are sub-branches: a one-page overview.",
+          "cites": []
+         },
+         {
+          "label": "Concept map or hierarchy diagram",
+          "note": "The same structure drawn as a tree or flowchart to show relationships between sections.",
+          "cites": []
+         },
+         {
+          "label": "Side-by-side comparison",
+          "note": "Compare the two outlines to see which branches were added or reorganized after consulting sources.",
+          "cites": [
+           14
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Using the Other Output Files",
+     "format": "cards",
+     "why": "Three parallel files each offer a different visual use, so cards fit the same-kind items.",
+     "data": {
+      "cards": [
+       {
+        "title": "conversation_log.json",
+        "text": "Logs the simulated conversation between a Wikipedia writer and a topic expert. Treat each perspective as a color-coded branch to see the angles investigated.",
+        "cites": [
+         14,
+         17
+        ]
+       },
+       {
+        "title": "url_to_info.json",
+        "text": "Lists sources used in the final article, matching its citation indices. Use it to build a source map or table linking diagram sections to references.",
+        "cites": [
+         14
+        ]
+       },
+       {
+        "title": "raw_search_results.json",
+        "text": "Holds the raw search results gathered during research.",
+        "cites": [
+         14
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Customizing the Presentation Layer",
+     "format": "comparison",
+     "why": "The text offers alternative routes to more visual output, which can be compared on the same attributes.",
+     "data": {
+      "columns": [
+       "Who it suits",
+       "What you do"
+      ],
+      "rows": [
+       {
+        "label": "Adapt STORM's modules",
+        "cells": [
+         "Users comfortable with the code",
+         "Customize module interfaces in knowledge_storm/interface.py, e.g. generate bullet-point sections instead of paragraphs."
+        ],
+        "cites": [
+         2,
+         17
+        ]
+       },
+       {
+        "label": "Adjust the Article Polishing Module",
+        "cells": [
+         "Users comfortable with the code",
+         "Change output style at the module that refines the article for better presentation."
+        ],
+        "cites": [
+         2
+        ]
+       },
+       {
+        "label": "Use the generated files only",
+        "cells": [
+         "Users not editing code",
+         "Paste the outline or article into a general-purpose LLM or diagramming tool and request a mind map, timeline, or comparison table."
+        ],
+        "cites": []
+       }
+      ]
+     }
+    },
+    {
+     "subsection": "Practical Workflow",
+     "format": "flowchart",
+     "why": "The content is a numbered procedure followed by a caution to verify the results.",
+     "data": {
+      "steps": [
+       {
+        "title": "Run STORM, open the outline first",
+        "text": "Look at the generated outline rather than the full article.",
+        "cites": [
+         14
+        ],
+        "decision": false
+       },
+       {
+        "title": "Convert outline to a diagram",
+        "text": "Make a mind map or hierarchy diagram to get an overview of the concept.",
+        "cites": [],
+        "decision": false
+       },
+       {
+        "title": "Read section by section",
+        "text": "Annotate the diagram with key terms and relationships as you read.",
+        "cites": [],
+        "decision": false
+       },
+       {
+        "title": "Link nodes to sources",
+        "text": "Use the source list to connect diagram nodes to their citations.",
+        "cites": [
+         14
+        ],
+        "decision": false
+       },
+       {
+        "title": "Check against the cited sources",
+        "text": "STORM can't produce publication-ready articles and its output typically needs editing, so verify any diagram.",
+        "cites": [
+         17
+        ],
+        "decision": true
+       }
+      ]
+     }
+    }
+   ],
+   "_seconds": 9.7
+  }
+ },
+ "usage": {
+  "claude-sonnet-5-5": {
+   "prompt_tokens": 20353,
+   "completion_tokens": 12952
+  }
+ },
+ "model": "anthropic-subscription/claude-sonnet-5-5"
+}

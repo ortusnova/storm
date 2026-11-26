@@ -1,0 +1,49 @@
+[project]
+name = "storm-server"
+version = "0.1.0"
+description = "Co-STORM round tables and STORM articles on Claude, with a web UI and a terminal client."
+requires-python = ">=3.11"
+# Exact versions that are known to work are pinned in uv.lock.
+dependencies = [
+    # Upstream STORM/Co-STORM from PyPI, pinned exactly: core.py patches its internals.
+    "knowledge-storm==1.1.1",
+    "fastapi",
+    "uvicorn[standard]",
+    "requests",
+    "sentence-transformers",
+    "trafilatura",
+    "toml",
+    "numpy",
+    # Listed directly so it comes from the CPU-only PyTorch index below.
+    "torch",
+]
+
+[project.scripts]
+storm = "storm_server.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+# knowledge-storm pins dspy_ai==2.4.9 exactly; loosen it here if we ever need a newer dspy.
+# override-dependencies = [
+#     { package = { name = "knowledge-storm" }, dependencies = ["dspy-ai>=2.4.9,<2.6"] },
+# ]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["storm_server"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

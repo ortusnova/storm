@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Launcher: ./storm serve | chat | article | list | login | logout | auth-status
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+exec "$here/.venv/bin/python" -m storm_server "$@"

@@ -1,0 +1,533 @@
+"""`./storm`: the terminal frontend. It talks to the server like the browser does.
+
+  ./storm serve [--dev]          start SearXNG if needed, then the server
+  ./storm chat ["topic" | id]    round table (Co-STORM): new, or attach to an existing session
+  ./storm article "topic" | id   one-shot article (STORM)
+  ./storm list                   sessions and their status
+  ./storm models                 model and search providers, and the models each one offers
+  ./storm login | logout | auth-status
+"""
+
+import argparse
+import json
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import textwrap
+import threading
+import time
+from pathlib import Path
+
+import requests
+
+ROOT = Path(__file__).resolve().parent.parent
+HOST = os.getenv("STORM_HOST", "127.0.0.1")
+PORT = int(os.getenv("STORM_PORT", "8740"))
+BASE = os.getenv("STORM_URL", f"http://{HOST}:{PORT}")
+SEARXNG_CONTAINER = "storm-searxng"
+
+DIM, BOLD, CYAN, RED, YELLOW, RESET = "\x1b[2m", "\x1b[1m", "\x1b[1;36m", "\x1b[31m", "\x1b[33m", "\x1b[0m"
+if not sys.stdout.isatty():
+    DIM = BOLD = CYAN = RED = YELLOW = RESET = ""
+
+
+def dim(text: str):
+    print(f"  {DIM}… {text}{RESET}", flush=True)
+
+
+def width() -> int:
+    return min(100, shutil.get_terminal_size((100, 20)).columns)
+
+
+# --------------------------------------------------------------------------- services
+
+
+def searxng_url() -> str:
+    return os.getenv("SEARXNG_URL", "http://127.0.0.1:8888")
+
+
+def healthy(url: str) -> bool:
+    try:
+        return requests.get(url, timeout=1.5).status_code == 200
+    except requests.RequestException:
+        return False
+
+
+def ensure_searxng_settings():
+    """searxng/settings.yml is not in git (it holds a secret key): make it from the template."""
+    settings = ROOT / "searxng" / "settings.yml"
+    if settings.exists():
+        return
+    import secrets
+
+    template = (Path(__file__).parent / "searxng-settings.yml").read_text()
+    settings.parent.mkdir(exist_ok=True)
+    settings.write_text(template.replace("__SECRET_KEY__", secrets.token_hex(32)))
+    settings.chmod(0o644)  # the container's user reads it
+
+
+def ensure_searxng():
+    url = searxng_url()
+    if healthy(url + "/healthz"):
+        return
+    if not shutil.which("podman"):
+        print(f"SearXNG is not reachable at {url} and podman is not installed.", file=sys.stderr)
+        return
+    ensure_searxng_settings()
+    exists = subprocess.run(["podman", "container", "exists", SEARXNG_CONTAINER]).returncode == 0
+    if exists:
+        subprocess.run(["podman", "start", SEARXNG_CONTAINER], stdout=subprocess.DEVNULL, check=False)
+    else:
+        port = url.rsplit(":", 1)[-1].split("/")[0]
+        subprocess.run(
+            [
+                "podman", "run", "-d", "--name", SEARXNG_CONTAINER, "--restart", "unless-stopped",
+                "-p", f"127.0.0.1:{port}:8080", "-v", f"{ROOT / 'searxng'}:/etc/searxng:Z",
+                "docker.io/searxng/searxng:latest",
+            ],
+            stdout=subprocess.DEVNULL,
+            check=False,
+        )
+    for _ in range(40):
+        if healthy(url + "/healthz"):
+            return
+        time.sleep(0.5)
+    print(f"SearXNG did not come up at {url}; searches will fail.", file=sys.stderr)
+
+
+def server_log() -> Path:
+    state = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state")
+    return Path(os.getenv("STORM_LOG_DIR") or state / "storm" / "log") / "server.log"
+
+
+def server_up() -> bool:
+    return healthy(f"{BASE}/api/config")
+
+
+def ensure_server():
+    """Start the server in the background if nothing answers yet."""
+    if server_up():
+        return
+    import socket
+
+    with socket.socket() as s:
+        if s.connect_ex((HOST, PORT)) == 0:
+            sys.exit(f"Port {PORT} is used by another program; pick a free one with STORM_PORT=… .")
+    ensure_searxng()
+    log_path = server_log()
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log = open(log_path, "a")
+    subprocess.Popen(
+        [sys.executable, "-m", "storm_server", "serve", "--no-searxng"],
+        stdout=log,
+        stderr=log,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+        cwd=ROOT,
+    )
+    print(f"{DIM}Starting the server in the background (log: {log_path})…{RESET}", flush=True)
+    for _ in range(120):
+        if server_up():
+            return
+        time.sleep(0.5)
+    sys.exit(f"The server did not start; see {log_path}.")
+
+
+# --------------------------------------------------------------------------- HTTP
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, detail: str, body: dict):
+        super().__init__(detail)
+        self.status, self.body = status, body
+
+
+def api(method: str, path: str, **kwargs):
+    r = requests.request(method, f"{BASE}/api{path}", timeout=30, **kwargs)
+    if r.status_code >= 400:
+        try:
+            body = r.json()
+        except ValueError:
+            body = {"detail": r.text}
+        raise ApiError(r.status_code, body.get("detail", r.reason), body)
+    if r.status_code == 204 or not r.content:
+        return None
+    return r.json() if "json" in r.headers.get("content-type", "") else r.text
+
+
+class Events(threading.Thread):
+    """Follows a session's event stream into a queue, reconnecting where it left off."""
+
+    def __init__(self, sid: str, after: int):
+        super().__init__(daemon=True)
+        self.url = f"{BASE}/api/sessions/{sid}/events"
+        self.after = after
+        self.queue: queue.Queue = queue.Queue()
+
+    def run(self):
+        while True:
+            try:
+                with requests.get(self.url, params={"after": self.after}, stream=True, timeout=(5, 60)) as r:
+                    event = {}
+                    for line in r.iter_lines(decode_unicode=True):
+                        if line.startswith("id: "):
+                            event["seq"] = int(line[4:])
+                        elif line.startswith("event: "):
+                            event["type"] = line[7:]
+                        elif line.startswith("data: "):
+                            event["data"] = json.loads(line[6:])
+                        elif line == "" and event:
+                            self.after = event.get("seq", self.after)
+                            self.queue.put(event)
+                            event = {}
+            except requests.RequestException:
+                time.sleep(1)
+
+
+# --------------------------------------------------------------------------- printing
+
+
+def print_turn(turn: dict, sources: dict):
+    role = f"{CYAN}{'You' if turn['speaker'] == 'guest' else turn['role']}{RESET}"
+    if turn.get("roleDescription"):
+        role += f" {DIM}({turn['roleDescription']}){RESET}"
+    print(f"\n{role}")
+    for para in (turn.get("markdown") or "").split("\n"):
+        print(textwrap.fill(para, width=width()) if para.strip() else "")
+    cited = [sources.get(str(n)) or sources.get(n) for n in turn.get("citations") or []]
+    cited = [(n, s) for n, s in zip(turn.get("citations") or [], cited) if s]
+    if cited:
+        print(f"{DIM}Sources:{RESET}")
+        for n, s in cited:
+            print(f"  [{n}] {s['title']}\n      {DIM}{s['url']}{RESET}")
+    print()
+
+
+def print_mind_map(node: dict, depth: int = 0):
+    if node is None:
+        print("The mind map is empty.")
+        return
+    def under(n: dict) -> set:
+        return set(n.get("sources") or []).union(*(under(c) for c in n.get("children") or []))
+
+    for child in node.get("children") or []:
+        count = len(under(child))
+        print(f"{'  ' * depth}- {child['name']} {DIM}({count}){RESET}")
+        print_mind_map(child, depth + 1)
+
+
+def print_usage(usage: dict):
+    if not usage:
+        print("No tokens used yet.")
+        return
+    for model, t in usage.items():
+        print(f"  {model}: {t.get('prompt_tokens', 0):,} in / {t.get('completion_tokens', 0):,} out")
+
+
+def web_url(sid: str) -> str:
+    return f"{BASE}/s/{sid}"
+
+
+# --------------------------------------------------------------------------- following a job
+
+
+class Follower:
+    """Prints a session's events and waits for jobs to end."""
+
+    def __init__(self, snapshot: dict):
+        self.sid = snapshot["id"]
+        self.sources = {str(k): v for k, v in (snapshot.get("sources") or {}).items()}
+        self.events = Events(self.sid, snapshot["seq"])
+        self.events.start()
+
+    def handle(self, event: dict):
+        kind, data = event["type"], event.get("data")
+        if kind == "sources":
+            self.sources.update({str(k): v for k, v in data.items()})
+        elif kind == "turn":
+            print_turn(data, self.sources)
+        elif kind == "progress":
+            dim(data["text"])
+        elif kind == "storm.perspectives":
+            dim("Perspectives: " + "; ".join(p.split(":")[0] for p in data))
+        elif kind == "storm.phase" and data != "done":
+            print(f"{BOLD}{data.capitalize()}{RESET}", flush=True)
+        elif kind == "warning":
+            print(f"  {YELLOW}! {data['text']}{RESET}", flush=True)
+        elif kind == "resync":
+            dim("Missed some updates; /mindmap and the web UI show the full state")
+
+    def drain(self):
+        while True:
+            try:
+                self.handle(self.events.queue.get_nowait())
+            except queue.Empty:
+                return
+
+    def wait(self, job_id=None) -> dict:
+        """Print events until the job ends (any job, if no id is given)."""
+        try:
+            while True:
+                event = self.events.queue.get()
+                self.handle(event)
+                if event["type"] == "resync":
+                    snap = api("GET", f"/sessions/{self.sid}")
+                    if snap["job"] is None or (job_id and snap["job"]["id"] != job_id):
+                        if snap["error"]:
+                            print(f"{RED}{snap['error']}{RESET}")
+                        else:
+                            print(f"{DIM}The job ended without being followed here (the server restarted?): {snap['status']}{RESET}")
+                        return {"status": snap["status"], "error": snap["error"]}
+                    continue
+                if event["type"] == "job_end" and (job_id is None or event["data"]["id"] == job_id):
+                    end = event["data"]
+                    if end["error"]:
+                        print(f"{RED}{end['error']}{RESET}")
+                    return end
+        except KeyboardInterrupt:
+            print(f"\n{DIM}Detached; the job keeps running on the server.{RESET}")
+            return {"status": "detached"}
+
+
+def run_job(follower: Follower, method: str, path: str, **kwargs) -> dict:
+    try:
+        job = api(method, f"/sessions/{follower.sid}{path}", **kwargs)
+    except ApiError as e:
+        if e.status == 409:
+            print(f"{DIM}Busy with {e.body['job']['op']}; waiting for it to finish.{RESET}")
+            follower.wait()
+            return run_job(follower, method, path, **kwargs)
+        print(f"{RED}{e}{RESET}")
+        return {"status": "error"}
+    return follower.wait(job["id"])
+
+
+# --------------------------------------------------------------------------- commands
+
+
+def open_or_create(target: str, mode: str, options: dict) -> tuple:
+    """The session's snapshot, and whether it was just created."""
+    if target:
+        try:
+            snap = api("GET", f"/sessions/{target}")
+            if snap["mode"] != mode:
+                sys.exit(f"{target} is a {'round-table' if snap['mode'] == 'costorm' else 'article'} session.")
+            return snap, False
+        except ApiError as e:
+            if e.status != 404:
+                raise
+    topic = target or input("Topic: ").strip()
+    if not topic:
+        sys.exit("No topic given.")
+    summary = api("POST", "/sessions", json={"mode": mode, "topic": topic, "options": options})
+    snap = api("GET", f"/sessions/{summary['id']}")
+    # Follow a new session from its first event, so nothing it did yet is missed.
+    return {**snap, "seq": 0, "turns": [], "sources": {}}, True
+
+
+HELP = """
+  <Enter>          let the round table continue (next expert or moderator turn)
+  <any text>       join the conversation; the experts respond to you
+  /auto N          let it run N turns (Ctrl-C detaches, /stop stops after the turn)
+  /stop            stop autoplay after the current turn
+  /mindmap         show the mind map built so far
+  /report          write a cited report from the mind map
+  /usage           token usage of this session
+  /web             the address of this session in the browser
+  /help            this help
+  /quit            leave; the session stays on the server
+"""
+
+
+def chat(args):
+    ensure_server()
+    options = {k: v for k, v in {"experts": args.experts, "resultsPerQuery": args.results_per_query,
+                                 "strongModel": args.strong_model, "fastModel": args.fast_model,
+                                 "search": args.search}.items() if v}
+    snap, created = open_or_create(args.target, "costorm", options)
+    follower = Follower(snap)
+    print(f"{BOLD}{snap['topic']}{RESET}  {DIM}{snap['id']} · {web_url(snap['id'])}{RESET}")
+    for turn in snap.get("turns", [])[-3:]:
+        print_turn(turn, follower.sources)
+    if created or snap.get("job") or snap["status"] in ("queued", "running", "stopping"):
+        if snap["turnCount"] == 0 or created:
+            print("Warm start: researching the topic from several perspectives (a few minutes)…")
+        follower.wait()
+    elif snap["turnCount"] == 0:
+        print("The warm start did not finish; starting it again.")
+        run_job(follower, "POST", "/resume")
+    print("Type /help for commands.\n")
+    while True:
+        follower.drain()
+        try:
+            line = input(f"{BOLD}storm>{RESET} ").strip()
+        except (EOFError, KeyboardInterrupt):
+            line = "/quit"
+        if line in ("/quit", "/exit"):
+            print(f"Session {snap['id']} stays on the server; ./storm chat {snap['id']} to come back.")
+            return
+        if line == "/help":
+            print(HELP)
+        elif line == "/mindmap":
+            print_mind_map(api("GET", f"/sessions/{snap['id']}")["mindMap"])
+        elif line == "/usage":
+            print_usage(api("GET", f"/sessions/{snap['id']}")["usage"])
+        elif line == "/web":
+            print(web_url(snap["id"]))
+        elif line == "/stop":
+            print("Stopping after this turn." if api("POST", f"/sessions/{snap['id']}/stop")["stopping"] else "Nothing to stop.")
+        elif line == "/report":
+            end = run_job(follower, "POST", "/report")
+            if end["status"] == "idle":
+                print(f"Report written; read it at {web_url(snap['id'])} or download {BASE}/api/sessions/{snap['id']}/report.md")
+        elif line.startswith("/auto"):
+            parts = line.split()
+            turns = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 3
+            run_job(follower, "POST", "/autoplay", json={"turns": turns})
+        elif line.startswith("/"):
+            print("Unknown command. /help lists commands.")
+        elif line:
+            run_job(follower, "POST", "/messages", json={"text": line})
+        else:
+            run_job(follower, "POST", "/step")
+
+
+def article(args):
+    ensure_server()
+    options = {k: v for k, v in {"perspectives": args.perspectives, "questions": args.questions,
+                                 "resultsPerQuery": args.results_per_query, "strongModel": args.strong_model,
+                                 "fastModel": args.fast_model, "search": args.search}.items() if v}
+    snap, created = open_or_create(args.target, "storm", options)
+    follower = Follower(snap)
+    print(f"{BOLD}{snap['topic']}{RESET}  {DIM}{snap['id']} · {web_url(snap['id'])}{RESET}")
+    if created or snap.get("job"):
+        end = follower.wait()
+    elif snap["phase"] == "done":
+        end = {"status": "done"}
+    else:
+        print("Picking up where the run stopped.")
+        end = run_job(follower, "POST", "/resume")
+    if end["status"] == "done":
+        print(f"\nArticle:  {web_url(snap['id'])}")
+        print(f"Markdown: {BASE}/api/sessions/{snap['id']}/report.md")
+
+
+def list_sessions(_args):
+    ensure_server()
+    sessions = api("GET", "/sessions")
+    if not sessions:
+        print("No sessions yet.")
+    for s in sessions:
+        kind = "round table" if s["mode"] == "costorm" else "article"
+        detail = f"{s['turnCount']} turns" if s["mode"] == "costorm" else ("done" if s["hasReport"] else "")
+        print(f"{s['id']:<60} {kind:<12} {s['status']:<12} {DIM}{detail}{RESET}")
+
+
+def list_models(args):
+    ensure_server()
+    for p in api("GET", "/providers", params={"refresh": "true"} if args.refresh else None):
+        if not p["available"]:
+            print(f"{BOLD}{p['label']}{RESET} {DIM}({p['id']}) not set up: {p['setup']}{RESET}")
+            continue
+        print(f"{BOLD}{p['label']}{RESET} {DIM}({p['id']}){RESET}")
+        if p["error"]:
+            print(f"  {RED}{p['error']}{RESET}")
+        for m in p["models"]:
+            print(f"  {p['id']}/{m['id']}" + (f"  {DIM}{m['name']}{RESET}" if m["name"] != m["id"] else ""))
+    print(f"\n{BOLD}Web search{RESET}")
+    default = api("GET", "/config")["search"]
+    for p in api("GET", "/search-providers"):
+        state = p["detail"] if p["available"] else f"not available: {p['setup']}"
+        print(f"  {p['id']:<10} {p['label']:<10} {DIM}{state}{' (default)' if p['id'] == default else ''}{RESET}")
+
+
+def serve(args):
+    import uvicorn
+
+    if not args.no_searxng:
+        ensure_searxng()
+    print("Starting STORM (loading the models takes a few seconds, up to a minute the first time)…", flush=True)
+
+    def announce():
+        while not server_up():
+            time.sleep(0.5)
+        print(f"STORM is ready on http://{HOST}:{PORT}", flush=True)
+
+    threading.Thread(target=announce, daemon=True).start()
+    uvicorn.run(
+        "storm_server.app:create_app",
+        factory=True,
+        host=HOST,
+        port=PORT,
+        reload=args.dev,
+        reload_dirs=[str(ROOT / "storm_server")] if args.dev else None,
+        log_level="warning",
+        # Open event streams never end by themselves; don't wait on them to stop.
+        timeout_graceful_shutdown=2,
+    )
+
+
+def credentials(args):
+    from . import anthropic_oauth
+    from .core import auth_status
+
+    if args.command == "login":
+        anthropic_oauth.login()
+    elif args.command == "logout":
+        anthropic_oauth.delete_token()
+        print("Signed out; the stored Claude credential is gone.")
+    else:
+        status = auth_status()
+        if status["subscription"]:
+            left = status["tokenMinutesLeft"]
+            state = f"access token valid for {left} min" if left > 0 else "access token expired, refreshed on the next call"
+            print(f"Claude subscription: signed in via {status['store']}\n  {state}")
+        else:
+            print(f"Claude subscription: not signed in\n  would use: {status['store']}")
+        print(f"ANTHROPIC_API_KEY:   {'set' if status['apiKey'] else 'not set'}")
+        print(f"Claude models use:   {status['using'] or status.get('problem')}")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="storm", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("serve", help="start the server (and SearXNG)")
+    p.add_argument("--dev", action="store_true", help="reload on code changes")
+    p.add_argument("--no-searxng", action="store_true", help=argparse.SUPPRESS)
+    p.set_defaults(func=serve)
+
+    for name, func, help_text in (("chat", chat, "round table (Co-STORM)"), ("article", article, "one-shot article (STORM)")):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("target", nargs="?", default="", help="a topic, or the id of an existing session")
+        p.add_argument("--results-per-query", type=int)
+        p.add_argument("--strong-model", help="provider/model, see ./storm models")
+        p.add_argument("--fast-model", help="provider/model, see ./storm models")
+        p.add_argument("--search", help="search provider: keenable or searxng, see ./storm models")
+        if name == "chat":
+            p.add_argument("--experts", type=int, help="perspectives explored during the warm start")
+        else:
+            p.add_argument("--perspectives", type=int)
+            p.add_argument("--questions", type=int, help="questions per perspective")
+        p.set_defaults(func=func)
+
+    sub.add_parser("list", help="sessions and their status").set_defaults(func=list_sessions)
+    p = sub.add_parser("models", help="model providers and their models")
+    p.add_argument("--refresh", action="store_true", help="ask the providers again instead of the cached list")
+    p.set_defaults(func=list_models)
+    for name in ("login", "logout", "auth-status"):
+        sub.add_parser(name).set_defaults(func=credentials)
+
+    args = ap.parse_args(argv)
+    try:
+        args.func(args)
+    except ApiError as e:
+        sys.exit(str(e))
+    except requests.ConnectionError:
+        sys.exit(f"Cannot reach the server at {BASE}.")
+
+
+if __name__ == "__main__":
+    main()
