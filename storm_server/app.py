@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -17,6 +17,13 @@ from .manager import NotFound, SessionManager
 from .session import Busy, Invalid
 
 STATIC = Path(__file__).resolve().parent / "static"
+UI_NOT_BUILT = """<!doctype html><title>STORM</title>
+<body style="font: 16px system-ui; max-width: 40rem; margin: 4rem auto">
+<h1>The web UI is not built yet</h1>
+<p>The server is running, but there is no UI to show. Build it once:</p>
+<pre>cd web &amp;&amp; pnpm install &amp;&amp; pnpm build</pre>
+<p>then reload this page. The terminal client (<code>./storm chat</code>) works without it.</p>
+"""
 
 
 class NewSession(BaseModel):
@@ -246,5 +253,11 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
             if path and candidate.is_file() and STATIC in candidate.resolve().parents:
                 return FileResponse(candidate)
             return FileResponse(STATIC / "index.html")
+
+    else:
+
+        @app.get("/", include_in_schema=False)
+        async def ui_not_built():
+            return HTMLResponse(UI_NOT_BUILT, status_code=503)
 
     return app

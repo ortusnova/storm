@@ -85,11 +85,10 @@ def client(settings, fake_engines):
 @pytest.fixture
 def saved_sessions(tmp_path):
     """A copy of the session folders of the earlier version, so tests can't change them."""
+    if not SAVED_SESSIONS.is_dir() or not any(p.is_dir() for p in SAVED_SESSIONS.iterdir()):
+        pytest.skip("no saved sessions of the earlier version (they are not in git)")
     target = tmp_path / "legacy"
-    if SAVED_SESSIONS.exists():
-        shutil.copytree(SAVED_SESSIONS, target)
-    else:
-        target.mkdir()
+    shutil.copytree(SAVED_SESSIONS, target)
     return target
 
 

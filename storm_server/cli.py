@@ -454,6 +454,8 @@ def serve(args):
         while not server_up():
             time.sleep(0.5)
         print(f"STORM is ready on http://{HOST}:{PORT}", flush=True)
+        if not (Path(__file__).parent / "static").exists():
+            print("The web UI is not built yet: cd web && pnpm install && pnpm build", file=sys.stderr, flush=True)
 
     threading.Thread(target=announce, daemon=True).start()
     uvicorn.run(

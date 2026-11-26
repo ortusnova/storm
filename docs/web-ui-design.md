@@ -400,7 +400,7 @@ storm/
     cli.py                 the terminal frontend (HTTP + SSE client)
     static/                built UI (vite outDir, not checked in)
   web/                     the browser frontend (Vite app)
-  searxng/settings.yml     moved from costorm/
+  searxng/settings.yml     made from storm_server/searxng-settings.yml on first start (not in git)
   sessions/                moved from costorm/
   secrets.toml.example
   storm                    launcher script (2.7)

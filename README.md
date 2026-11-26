@@ -9,6 +9,36 @@ through Keenable (or a local SearXNG), with a web UI and a terminal client.
 - **One-shot article (STORM):** STORM researches the topic from several perspectives and
   writes a cited, Wikipedia-style article in one go.
 
+## Setup
+
+From a fresh clone:
+
+```sh
+uv sync                                  # Python environment in .venv, from uv.lock
+(cd web && pnpm install && pnpm build)   # the web UI, built into storm_server/static/
+./storm login                            # Claude subscription sign-in (or see "Model providers")
+./storm serve                            # then open http://127.0.0.1:8740
+```
+
+You need:
+
+- **[uv](https://docs.astral.sh/uv/)**. It also installs Python 3.11 (`.python-version`) if the machine has none.
+- **Node 26 or newer and [pnpm](https://pnpm.io/) 12**, for the web UI only. Skip the build and the terminal client
+  (`./storm chat`) still works; the browser shows a note about the missing UI.
+- **A way to call Claude:** a Claude Pro/Max subscription (`./storm login`, or OpenCode's login if you have one) or an
+  `ANTHROPIC_API_KEY` (environment, or copy `secrets.toml.example` to `secrets.toml`). `./storm auth-status` says what is set up.
+- **Optional:** [podman](https://podman.io/), only for the SearXNG search provider. The default, Keenable, needs
+  no account (a `KEENABLE_API_KEY` raises its limits).
+
+First-run downloads, once each: CPU-only PyTorch during `uv sync` (a few hundred MB), the `BAAI/bge-small-en-v1.5`
+embedding model (about 130 MB) when the first session starts, and the SearXNG image the first time that
+provider is used. The server itself takes around ten seconds to come up (it imports PyTorch); wait for the
+"ready" line.
+
+Check it: `.venv/bin/python -m pytest`. Tests that need session folders of the earlier version (not in git) are skipped.
+
+## Running
+
 ```sh
 ./storm serve                      # start the server (and SearXNG, if podman is there), then open http://127.0.0.1:8740
 ./storm chat "your topic"          # a round table in the terminal
