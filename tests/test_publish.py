@@ -66,6 +66,15 @@ def test_titles_come_from_a_short_topic_the_models_title_or_the_gist():
     assert publish.suggest_title(long, {"title": None, "sections": []}) == "Research article"
 
 
+def test_the_token_may_be_named_cloudflare_pages_api_key(monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "a")
+    monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
+    monkeypatch.setenv("CLOUDFLARE_PAGES_API_KEY", "from-the-other-name")
+    assert publish.PagesConfig.from_env().token == "from-the-other-name"
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "preferred")
+    assert publish.PagesConfig.from_env().token == "preferred"
+
+
 def test_the_status_says_what_is_missing(monkeypatch):
     monkeypatch.delenv("CLOUDFLARE_ACCOUNT_ID", raising=False)
     monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
@@ -114,6 +123,13 @@ def test_a_page_is_published_at_an_unguessable_path_and_loads(client, fake_engin
     assert [d["deleted"] for d in cloudflare.deployments] == [False]
 
 
+def test_the_site_has_a_404_page_so_an_unpublished_address_is_not_a_single_page_app_fallback():
+    files = publish.build_site({"abc": "<html></html>"})
+    assert "404.html" in files and b"does not exist" in files["404.html"]
+    assert set(files) == {"index.html", "404.html", "robots.txt", "_headers", "r/abc/index.html"}
+    assert "Cache-Control: no-store" in publish.HEADERS
+
+
 def test_what_is_published_and_what_is_not(client, fake_engines, cloudflare):
     sid = drawn_article(client)
     url = page_of(publish_it(client, sid, title="T", showQuestion=False))["url"]
@@ -159,22 +175,57 @@ def test_pages_are_deployed_together_because_a_deploy_replaces_the_site(client, 
     assert len(uploads) == 2
 
 
-def test_unpublishing_takes_the_page_off_and_deletes_every_older_copy(client, fake_engines, cloudflare):
+def test_unpublishing_replaces_the_page_with_a_notice_and_deletes_every_older_copy(client, fake_engines, cloudflare):
     a, b = drawn_article(client), drawn_article(client)
     url_a = page_of(publish_it(client, a, title="A"))["url"]
     url_b = page_of(publish_it(client, b, title="B"))["url"]
-    old = [f"https://{d['id']}.{cf.SUBDOMAIN}/r/{url_a.rstrip('/').split('/')[-1]}/" for d in cloudflare.deployments]
+    slug_a = url_a.rstrip("/").split("/")[-1]
+    old = [f"https://{d['id']}.{cf.SUBDOMAIN}/r/{slug_a}/" for d in cloudflare.deployments]
 
     r = client.delete(f"/api/sessions/{a}/publish")
     assert r.status_code == 202
     snap = wait_idle(client, a)
     assert snap["status"] == "done" and page_of(snap) is None and snap["published"] is False
-    assert cloudflare.get(url_a).status_code == 404
+    # The address answers with the notice, and none of the page.
+    gone = cloudflare.get(url_a)
+    assert gone.status_code == 200 and "taken this page down" in gone.text and 'id="data"' not in gone.text and "<title>A</title>" not in gone.text
     assert all(cloudflare.get(u).status_code == 404 for u in old), "older deployments still serve it"
-    assert cloudflare.get(url_b).status_code == 200  # the other page is untouched
+    assert "<title>B</title>" in cloudflare.get(url_b).text  # the other page is untouched
+    # The notice stays in every later deployment, so the address can never fall back to the page.
+    publish_it(client, b, title="B again")
+    assert "taken this page down" in cloudflare.get(url_a).text and 'id="data"' not in cloudflare.get(url_a).text
     with client.app.state.manager.database.read() as db:
-        assert db.scalar(select(func.count(Publication.id))) == 1
+        rows = {p.slug: (p.live, p.html == publish.TOMBSTONE) for p in db.scalars(select(Publication))}
+    assert rows[slug_a] == (False, True)  # the page itself is not kept once it is taken down
     assert client.delete(f"/api/sessions/{a}/publish").status_code == 400  # not published any more
+
+
+def test_publishing_again_after_unpublishing_revives_the_same_address(client, fake_engines, cloudflare):
+    sid = drawn_article(client)
+    first = page_of(publish_it(client, sid, title="One"))["url"]
+    client.delete(f"/api/sessions/{sid}/publish")
+    wait_idle(client, sid)
+    assert "<title>One</title>" not in cloudflare.get(first).text
+    again = page_of(publish_it(client, sid, title="Two"))
+    assert again["url"] == first and "<title>Two</title>" in cloudflare.get(first).text
+
+
+def test_a_path_that_just_disappears_keeps_being_served_by_the_edge():
+    """What Cloudflare does (measured live): why unpublishing replaces the page rather than removing it."""
+    fake = cf.FakeCloudflare()
+    client = publish.CloudflarePages(publish.PagesConfig(cf.ACCOUNT, cf.TOKEN), http=fake, sleep=lambda s: None)
+    client.ensure_project()
+    page = "<html><script id=\"data\"></script>the page</html>"
+    url = f"https://{cf.SUBDOMAIN}/r/abc/"
+    client.deploy(publish.build_site({"abc": page}))
+    assert "the page" in fake.get(url).text
+    client.deploy(publish.build_site({}))  # the naive way: leave it out
+    assert "the page" in fake.get(url).text  # still served
+    with pytest.raises(publish.PublishError, match="still serves it"):
+        client.verify_gone(url, marker='id="data"')
+    client.deploy(publish.build_site({"abc": publish.TOMBSTONE}))  # replace it
+    assert "taken this page down" in fake.get(url).text
+    client.verify_gone(url, marker='id="data"')
 
 
 def test_a_published_session_cannot_be_deleted_until_it_is_unpublished(client, fake_engines, cloudflare):

@@ -78,7 +78,8 @@ class PagesConfig:
 
     @staticmethod
     def from_env() -> Optional["PagesConfig"]:
-        account, token = os.getenv("CLOUDFLARE_ACCOUNT_ID"), os.getenv("CLOUDFLARE_API_TOKEN")
+        account = os.getenv("CLOUDFLARE_ACCOUNT_ID")
+        token = os.getenv("CLOUDFLARE_API_TOKEN") or os.getenv("CLOUDFLARE_PAGES_API_KEY")
         if not account or not token:
             return None
         base = (os.getenv("STORM_PUBLISH_BASE_URL") or "").strip().rstrip("/") or None
@@ -218,10 +219,23 @@ HEADERS = """/*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
 /r/*
-  Cache-Control: public, max-age=300
+  Cache-Control: no-store
 """
 
 ROBOTS = "User-agent: *\nDisallow: /\n"
+
+#: Without a 404.html, Pages treats the site as a single-page app and answers every unknown path with the root page
+#: and a 200, so an unpublished page would still "load".
+NOT_FOUND = """<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">
+<title>Not found</title><body style="font:16px system-ui;max-width:32rem;margin:20vh auto;padding:0 1rem;color:#444">
+<p>This page does not exist (any more).</p>
+"""
+
+#: What a taken-down address serves. It stays in every later deployment: see Publication.live.
+TOMBSTONE = """<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">
+<title>Taken down</title><body style="font:16px system-ui;max-width:32rem;margin:20vh auto;padding:0 1rem;color:#444">
+<p>The owner has taken this page down.</p>
+"""
 
 INDEX = """<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">
 <title>STORM</title><body style="font:16px system-ui;max-width:32rem;margin:20vh auto;padding:0 1rem;color:#444">
@@ -233,6 +247,7 @@ def build_site(pages: Dict[str, str]) -> Dict[str, bytes]:
     """Every file of the site: slug -> page html in, path -> bytes out."""
     files = {
         "index.html": INDEX.encode(),
+        "404.html": NOT_FOUND.encode(),
         "robots.txt": ROBOTS.encode(),
         "_headers": HEADERS.encode(),
     }
@@ -395,6 +410,19 @@ class CloudflarePages:
                 return failed
             page += 1
 
+    def verify_gone(self, url: str, marker: str, attempts: int = 10) -> None:
+        """Fetch a taken-down address: it must no longer serve the page."""
+        last = "the page"
+        for attempt in range(attempts):
+            try:
+                response = self.http.get(url, timeout=20, headers={"Cache-Control": "no-cache"})
+                if response.status_code != 200 or marker not in response.text:
+                    return
+            except requests.RequestException:
+                return  # nothing is served
+            self.sleep(3)
+        raise PublishError(f"The page was replaced but {url} still serves it (Cloudflare may be holding a copy). Try again shortly.")
+
     def verify(self, url: str, marker: str, attempts: int = 30) -> None:
         """Fetch the published page: a deploy that serves 404s still reports success."""
         last = "no answer"
@@ -429,16 +457,33 @@ class Publisher:
         self._lock = threading.Lock()
 
     def publication(self, document_id: int) -> Optional[Publication]:
+        """The document's row, live or taken down."""
         with self.database.read() as db:
             return db.scalar(select(Publication).where(Publication.document_id == document_id))
 
+    def live(self, document_id: int) -> Optional[Publication]:
+        row = self.publication(document_id)
+        return row if row is not None and row.live else None
+
     def any_for(self, session_id: str) -> bool:
+        """Is any page of this session on the internet?"""
         from .store.models import Document
 
         with self.database.read() as db:
             return db.scalar(
-                select(Publication.id).join(Document, Document.id == Publication.document_id).where(Document.session_id == session_id).limit(1)
+                select(Publication.id)
+                .join(Document, Document.id == Publication.document_id)
+                .where(Document.session_id == session_id, Publication.live)
+                .limit(1)
             ) is not None
+
+    def _rest_of_site(self, document_id: int) -> Dict[str, str]:
+        """Every other address, each as it must be served now: live pages as published, taken-down ones as the notice."""
+        with self.database.read() as db:
+            return {
+                p.slug: p.html if p.live else TOMBSTONE
+                for p in db.scalars(select(Publication).where(Publication.document_id != document_id))
+            }
 
     def publish(
         self,
@@ -459,7 +504,8 @@ class Publisher:
             slug = existing.slug if existing else secrets.token_hex(10)
             url = f"{base}/r/{slug}/"
             stamp = now()
-            first = existing.published_at if existing else stamp
+            update = existing is not None and existing.live
+            first = existing.published_at if update else stamp
             page = render_page(
                 title=title,
                 topic=topic,
@@ -467,40 +513,43 @@ class Publisher:
                 visual=visual,
                 sources=sources,
                 published=_day(first),
-                updated=_day(stamp) if existing else None,
+                updated=_day(stamp) if update else None,
             )
-            with self.database.read() as db:
-                others = {p.slug: p.html for p in db.scalars(select(Publication).where(Publication.document_id != document_id))}
-            deployment = client.deploy(build_site({**others, slug: page}), progress)
+            deployment = client.deploy(build_site({**self._rest_of_site(document_id), slug: page}), progress)
             with self.database.write() as db:
                 row = db.scalar(select(Publication).where(Publication.document_id == document_id))
                 if row is None:
-                    row = Publication(document_id=document_id, slug=slug, published_at=first)
+                    row = Publication(document_id=document_id, slug=slug)
                     db.add(row)
+                row.published_at = first
                 row.url, row.title, row.show_question, row.html = url, title, show_question, page
                 row.visual_created, row.updated_at = visual["created"], stamp
+                row.live, row.removed_at = True, None
             warnings = client.prune(deployment["id"])
             progress("Checking that the page loads")
             client.verify(url, marker='id="data"')
             return {"url": url, "warnings": warnings}
 
     def unpublish(self, document_id: int, progress: Callable[[str], None] = lambda _: None) -> dict:
+        """Take the page down. Its address is not removed from the site but served a "taken down" notice: Cloudflare keeps
+        serving the last copy of a path that merely disappears, and its cache cannot be purged for pages.dev."""
         client = make_client()
         with self._lock:
-            row = self.publication(document_id)
+            row = self.live(document_id)
             if row is None:
                 return {"warnings": []}
-            with self.database.read() as db:
-                others = {p.slug: p.html for p in db.scalars(select(Publication).where(Publication.document_id != document_id))}
-            deployment = client.deploy(build_site(others), progress)
+            deployment = client.deploy(build_site({**self._rest_of_site(document_id), row.slug: TOMBSTONE}), progress)
             with self.database.write() as db:
-                db.delete(db.get(Publication, row.id))
+                stored = db.get(Publication, row.id)
+                stored.live, stored.removed_at, stored.html = False, now(), TOMBSTONE
             progress("Deleting the earlier deployments")
             failed = client.prune(deployment["id"])
+            progress("Checking that the page is gone")
+            client.verify_gone(row.url, marker='id="data"')
             if failed:
                 raise PublishError(
-                    "The page is off the site, but Cloudflare would not delete older copies of it, which stay reachable at their own "
-                    "addresses until they are deleted in the Pages dashboard: " + "; ".join(failed)
+                    "The page is taken down, but Cloudflare would not delete older deployments of the site, which stay reachable at "
+                    "their own addresses until they are deleted in the Pages dashboard: " + "; ".join(failed)
                 )
             return {"warnings": []}
 

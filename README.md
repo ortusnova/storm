@@ -86,7 +86,7 @@ the environment) and restart the server. No zone or user permissions are needed:
 
 ```toml
 CLOUDFLARE_ACCOUNT_ID = "…"
-CLOUDFLARE_API_TOKEN = "…"
+CLOUDFLARE_API_TOKEN = "…"          # CLOUDFLARE_PAGES_API_KEY works as the name too
 # optional:
 STORM_PAGES_PROJECT = "storm-shares"          # created the first time you publish
 STORM_PUBLISH_BASE_URL = "https://r.example.com"   # if you serve the project on your own domain
@@ -103,10 +103,13 @@ STORM_PUBLISH_BASE_URL = "https://r.example.com"   # if you serve the project on
   source links are only ever `http(s)`.
 - **Updating and unpublishing:** "Update the page" keeps the same link. A Pages deployment replaces the whole site, so
   each publish or unpublish redeploys every live page (they are kept in the `publication` table exactly as published).
-  Unpublishing also deletes the older deployments, which would otherwise stay readable at their own addresses. Cloudflare's
-  free plan allows 500 deployments a month, so a publish or unpublish costs one.
-- **A deploy is only reported done once the page itself has been fetched.** Pages accepts a file stored under a wrong
-  hash and then serves 404s for it; this is how that would show.
+  Cloudflare's free plan allows 500 deployments a month, so a publish or unpublish costs one.
+- **Unpublishing replaces the page with a small "taken down" notice and deletes the older deployments.** The address
+  is deliberately not removed: when a path simply disappears from a deployment, Cloudflare keeps serving the last copy it had,
+  and its cache cannot be purged for `pages.dev` (found by testing against the real service). A tombstone stays in every
+  later deployment. Publishing again later revives the same link.
+- **A deploy is only reported done once the page itself has been fetched** (and unpublishing, once the page is gone). Pages
+  accepts a file stored under a wrong hash and then serves 404s for it; this is how that would show.
 - A published session cannot be deleted until it is unpublished.
 
 ## Where things are kept

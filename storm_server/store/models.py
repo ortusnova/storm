@@ -480,5 +480,9 @@ class Publication(Base):
     visual_created: Mapped[str] = mapped_column(String(32))
     published_at: Mapped[str] = mapped_column(String(32), default=now)
     updated_at: Mapped[str] = mapped_column(String(32), default=now)
+    #: False once taken down. The row stays: the address must keep serving a "taken down" page, because a path that
+    #: simply disappears from a deployment keeps being served from Cloudflare's edge, as it last was.
+    live: Mapped[bool] = mapped_column(default=True, server_default="1")
+    removed_at: Mapped[Optional[str]] = mapped_column(String(32))
 
     document: Mapped[Document] = relationship(back_populates="publication")

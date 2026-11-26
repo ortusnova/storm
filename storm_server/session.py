@@ -181,7 +181,7 @@ class Session:
 
     def start_unpublishing(self) -> dict:
         document_id, _, _ = self._document_inputs()
-        if self.manager.publisher.publication(document_id) is None:
+        if self.manager.publisher.live(document_id) is None:
             raise Invalid("This is not published.")
         if not sharing.status()["configured"]:
             raise Invalid(sharing.SETUP)

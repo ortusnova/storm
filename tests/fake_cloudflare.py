@@ -1,6 +1,8 @@
 """A stand-in for Cloudflare's API and the sites it serves, faithful in the ways that matter:
 a file is served only if it was uploaded under the hash Pages derives from its content
-(a wrong key is accepted and then 404s), and a deleted deployment stops being reachable."""
+(a wrong key is accepted and then 404s), a deleted deployment stops being reachable, and, as measured
+against the real service, a path that merely disappears from the newest deployment keeps being served
+as it last was, while a path whose file is replaced serves the new file at once."""
 
 import base64
 import json
@@ -39,6 +41,7 @@ class FakeCloudflare:
         self.projects = {}
         self.assets = {}  # hash -> base64 value
         self.deployments = []  # {id, manifest, deleted, files}
+        self.last_seen = {}  # path -> the hash it last had in any deployment: what the edge keeps serving
         self.log = []
         self.fail = {}  # "METHOD path-prefix" -> Response to return
 
@@ -110,6 +113,7 @@ class FakeCloudflare:
             "headers": files["_headers"][1].decode() if "_headers" in files else None,
         }
         self.deployments.append(deployment)
+        self.last_seen.update(manifest)
         return ok({"id": deployment["id"], "url": f"https://{deployment['id']}.{SUBDOMAIN}"})
 
     # -- what a visitor gets ----------------------------------------------
@@ -120,6 +124,9 @@ class FakeCloudflare:
         live = [d for d in self.deployments if not d["deleted"]]
         if host == SUBDOMAIN:
             deployment = live[-1] if live else None
+            key = path if not path.endswith("/") else path + "index.html"
+            if deployment is not None and key not in deployment["manifest"] and key in self.last_seen:
+                return self.serve({"manifest": {key: self.last_seen[key]}}, path)
         else:
             deployment = next((d for d in live if host == f"{d['id']}.{SUBDOMAIN}"), None)
         if deployment is None:

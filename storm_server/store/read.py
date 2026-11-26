@@ -112,7 +112,10 @@ def summary(db: Db, row: ResearchSession, live: Optional[dict] = None) -> dict:
         "hasReport": has_report,
         "outputStyle": row.output_style,
         "published": db.scalar(
-            select(Publication.id).join(Document, Document.id == Publication.document_id).where(Document.session_id == row.id).limit(1)
+            select(Publication.id)
+            .join(Document, Document.id == Publication.document_id)
+            .where(Document.session_id == row.id, Publication.live)
+            .limit(1)
         )
         is not None,
         "job": dict(live["job"]) if live and live.get("job") else None,
@@ -249,7 +252,7 @@ def visual(db: Db, document_id: int) -> Optional[dict]:
 
 def publication(db: Db, document_id: int) -> Optional[dict]:
     """Where a document's visual version is published, if it is."""
-    row = db.scalar(select(Publication).where(Publication.document_id == document_id))
+    row = db.scalar(select(Publication).where(Publication.document_id == document_id, Publication.live))
     if row is None:
         return None
     drawn = db.scalar(select(Visual.created_at).where(Visual.document_id == document_id))
