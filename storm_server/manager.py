@@ -14,6 +14,7 @@ from .publish import Publisher
 from .core import Settings, slugify
 from .costorm_session import CoStormSession
 from .events import EventBus
+from .product_hunt.session import ProductHuntSession
 from .session import Busy, Invalid, Session, session_ids
 from .storm_session import StormSession
 from .store import read
@@ -24,7 +25,7 @@ from .store.round_table import add_topic_turn
 
 log = logging.getLogger("storm")
 
-MODES = {"costorm": CoStormSession, "storm": StormSession}
+MODES = {"costorm": CoStormSession, "storm": StormSession, "product_hunt": ProductHuntSession}
 
 
 class NotFound(Exception):
@@ -109,7 +110,7 @@ class SessionManager:
 
     def create(self, mode: str, topic: str, options: Optional[dict] = None) -> Session:
         if mode not in MODES:
-            raise Invalid(f"Unknown mode {mode!r}; use 'costorm' or 'storm'.")
+            raise Invalid(f"Unknown mode {mode!r}; use 'costorm', 'storm', or 'product_hunt'.")
         topic = topic.strip()
         if not topic:
             raise Invalid("The topic is empty.")
@@ -117,6 +118,9 @@ class SessionManager:
         output_style = options.get("outputStyle") or "article"
         if output_style not in ("article", "visual"):
             raise Invalid(f"Unknown output style {output_style!r}; use 'article' or 'visual'.")
+        domain_mode = options.get("domainMode") or "auto"
+        if mode == "product_hunt" and domain_mode not in ("auto", "local_physical", "ecommerce", "hybrid"):
+            raise Invalid(f"Unknown domainMode {domain_mode!r}; use 'auto', 'local_physical', 'ecommerce', or 'hybrid'.")
         models = {}
         for key, default in (("strongModel", self.settings.strong_model), ("fastModel", self.settings.fast_model)):
             try:
@@ -142,7 +146,8 @@ class SessionManager:
                 fast_model_id=model_row(db, models["fastModel"]).id,
                 search=search_id,
                 output_style=output_style,
-                results_per_query=int(options.get("resultsPerQuery") or (6 if mode == "costorm" else 3)),
+                domain_mode=domain_mode if mode == "product_hunt" else None,
+                results_per_query=int(options.get("resultsPerQuery") or (6 if mode == "costorm" else (5 if mode == "product_hunt" else 3))),
                 experts=int(options.get("experts") or 3) if mode == "costorm" else None,
                 perspectives=int(options.get("perspectives") or 3) if mode == "storm" else None,
                 questions=int(options.get("questions") or 3) if mode == "storm" else None,

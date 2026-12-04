@@ -72,6 +72,23 @@ export default function Markdown({
         '& ul, & ol': { pl: 3, my: 0.75 },
         '& a': { color: 'primary.main' },
         '& h1, & h2, & h3': { scrollMarginTop: 16 },
+        '& table': {
+          width: '100%',
+          borderCollapse: 'collapse',
+          my: 1.5,
+          fontSize: 13,
+          display: 'block',
+          overflowX: 'auto',
+        },
+        '& th, & td': {
+          border: '1px solid',
+          borderColor: 'divider',
+          px: 1.25,
+          py: 0.75,
+          textAlign: 'left',
+          verticalAlign: 'top',
+        },
+        '& th': { bgcolor: '#f3f1eb', fontWeight: 600, whiteSpace: 'nowrap' },
       }}
     >
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>

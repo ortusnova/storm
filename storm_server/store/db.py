@@ -22,7 +22,19 @@ from sqlalchemy.orm import Session as Db
 from sqlalchemy.orm import sessionmaker
 
 from .canonical import canonical_url, normalize_text, text_hash
-from .models import EvidencePassage, Model, Page, Participant, Passage, Query, Question, Evidence, DocumentCitation
+from .models import (
+    DocumentCitation,
+    Evidence,
+    EvidencePassage,
+    Model,
+    Page,
+    Participant,
+    Passage,
+    PhListing,
+    PhProduct,
+    Query,
+    Question,
+)
 
 HERE = Path(__file__).resolve().parent
 
@@ -220,5 +232,7 @@ def remove_unused_pages(db: Db):
         exists().where(Evidence.page_id == Page.id)
         | exists().where(DocumentCitation.page_id == Page.id)
         | exists().where(Passage.page_id == Page.id)
+        | exists().where(PhProduct.spec_page_id == Page.id)
+        | exists().where(PhListing.page_id == Page.id)
     )
     db.execute(delete(Page).where(~used_page))

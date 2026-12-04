@@ -6,16 +6,19 @@ have it) goes to the first Anthropic provider that is set up, or the one COSTORM
 names. Adding a provider means adding a class to PROVIDERS.
 """
 
+import json
 import logging
 import os
+import shlex
+import shutil
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 import requests
 
-from . import anthropic_oauth
+from . import acp_lm, anthropic_oauth
 
 log = logging.getLogger("storm")
 
@@ -178,9 +181,72 @@ class OpenAIApiKey(Provider):
         )
 
 
+# --------------------------------------------------------------------------- ACP clients
+
+
+class AcpProvider(Provider):
+    """Any Agent Client Protocol (ACP) stdio server (e.g. `agy acp`, `opencode acp`)."""
+
+    fallback_models = ("default",)
+
+    def __init__(self, provider_id: str, label: str, command: Sequence[str], setup: str = ""):
+        super().__init__()
+        self.id = provider_id
+        self.label = label
+        self.command = list(command)
+        self.setup = setup or f"Install `{self.command[0]}` on PATH to use {label}."
+
+    def available(self) -> bool:
+        return bool(self.command) and shutil.which(self.command[0]) is not None
+
+    def fetch_models(self):
+        return acp_lm.list_acp_models(self.command)
+
+    def make_lm(self, model, max_tokens):
+        return acp_lm.AcpModel(command=self.command, model=model, max_tokens=max_tokens)
+
+
+class AgyAcpProvider(AcpProvider):
+    """Antigravity CLI over ACP (`agy acp`)."""
+
+    def __init__(self):
+        cmd = shlex.split(os.getenv("STORM_AGY_ACP_CMD", "agy acp"))
+        super().__init__(
+            provider_id="agy-acp",
+            label="Antigravity (agy acp)",
+            command=cmd,
+            setup="Install `agy` on PATH (or set STORM_AGY_ACP_CMD) and sign in with `agy acp --login`.",
+        )
+
+
+def _configured_acp_providers() -> List[Provider]:
+    """Optional extra ACP clients from STORM_ACP_AGENTS (JSON array of {id, label, command})."""
+    raw = (os.getenv("STORM_ACP_AGENTS") or "").strip()
+    if not raw:
+        return []
+    try:
+        entries = json.loads(raw)
+    except ValueError as e:
+        log.warning("Ignoring invalid STORM_ACP_AGENTS JSON: %s", e)
+        return []
+    out: List[Provider] = []
+    for item in entries if isinstance(entries, list) else []:
+        if not isinstance(item, dict) or not item.get("id") or not item.get("command"):
+            continue
+        cmd = acp_lm.parse_acp_command(item["command"])
+        out.append(AcpProvider(str(item["id"]), str(item.get("label") or item["id"]), cmd, str(item.get("setup") or "")))
+    return out
+
+
 # --------------------------------------------------------------------------- registry
 
-PROVIDERS: List[Provider] = [AnthropicSubscription(), AnthropicApiKey(), OpenAIApiKey()]
+PROVIDERS: List[Provider] = [
+    AnthropicSubscription(),
+    AnthropicApiKey(),
+    OpenAIApiKey(),
+    AgyAcpProvider(),
+    *_configured_acp_providers(),
+]
 BY_ID = {p.id: p for p in PROVIDERS}
 #: Where bare model names go, in order; COSTORM_AUTH picks one of the first two.
 _BARE = {"oauth": "anthropic-subscription", "api-key": "anthropic-api"}

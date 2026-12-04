@@ -530,6 +530,43 @@ class Publisher:
             client.verify(url, marker='id="data"')
             return {"url": url, "warnings": warnings}
 
+    def publish_html(
+        self,
+        *,
+        document_id: int,
+        title: str,
+        show_question: bool,
+        content_stamp: str,
+        render: Callable[[str, Optional[str]], str],
+        progress: Callable[[str], None] = lambda _: None,
+    ) -> dict:
+        """Publish any self-contained HTML page (e.g. Product Hunt report) through Cloudflare Pages."""
+        client = make_client()
+        with self._lock:
+            progress("Looking up the Cloudflare project")
+            base = client.site_url().rstrip("/")
+            existing = self.publication(document_id)
+            slug = existing.slug if existing else secrets.token_hex(10)
+            url = f"{base}/r/{slug}/"
+            stamp = now()
+            update = existing is not None and existing.live
+            first = existing.published_at if update else stamp
+            page = render(_day(first), _day(stamp) if update else None)
+            deployment = client.deploy(build_site({**self._rest_of_site(document_id), slug: page}), progress)
+            with self.database.write() as db:
+                row = db.scalar(select(Publication).where(Publication.document_id == document_id))
+                if row is None:
+                    row = Publication(document_id=document_id, slug=slug)
+                    db.add(row)
+                row.published_at = first
+                row.url, row.title, row.show_question, row.html = url, title, show_question, page
+                row.visual_created, row.updated_at = content_stamp, stamp
+                row.live, row.removed_at = True, None
+            warnings = client.prune(deployment["id"])
+            progress("Checking that the page loads")
+            client.verify(url, marker='id="data"')
+            return {"url": url, "warnings": warnings}
+
     def unpublish(self, document_id: int, progress: Callable[[str], None] = lambda _: None) -> dict:
         """Take the page down. Its address is not removed from the site but served a "taken down" notice: Cloudflare keeps
         serving the last copy of a path that merely disappears, and its cache cannot be purged for pages.dev."""

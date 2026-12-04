@@ -16,7 +16,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, Integer, MetaData, String, Text, UniqueConstraint
+from sqlalchemy import Float, JSON, CheckConstraint, ForeignKey, Index, Integer, MetaData, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 NAMING = {
@@ -96,7 +96,7 @@ class Passage(Base):
 class ResearchSession(Base):
     __tablename__ = "session"
     __table_args__ = (
-        CheckConstraint("kind IN ('round_table', 'article')", name="kind"),
+        CheckConstraint("kind IN ('round_table', 'article', 'product_hunt')", name="kind"),
         CheckConstraint("output_style IN ('article', 'visual')", name="output_style"),
     )
 
@@ -104,6 +104,8 @@ class ResearchSession(Base):
     kind: Mapped[str] = mapped_column(String(20))
     #: What the finished document is turned into: article (the cited text only) or visual (also made into visuals).
     output_style: Mapped[str] = mapped_column(String(20), default="article", server_default="article")
+    #: Product Hunt: auto | local_physical | ecommerce | hybrid.
+    domain_mode: Mapped[Optional[str]] = mapped_column(String(24))
     strong_model_id: Mapped[int] = mapped_column(ForeignKey("model.id"))
     fast_model_id: Mapped[int] = mapped_column(ForeignKey("model.id"))
     search: Mapped[str] = mapped_column(String(40))
@@ -123,6 +125,10 @@ class ResearchSession(Base):
     evidence: Mapped[List["Evidence"]] = relationship(back_populates="session", cascade=CASCADE)
     mind_map_nodes: Mapped[List["MindMapNode"]] = relationship(cascade=CASCADE)
     documents: Mapped[List["Document"]] = relationship(back_populates="session", cascade=CASCADE, order_by="Document.id")
+    ph_specs: Mapped[List["PhSpec"]] = relationship(back_populates="session", cascade=CASCADE, order_by="PhSpec.id")
+    ph_products: Mapped[List["PhProduct"]] = relationship(back_populates="session", cascade=CASCADE, order_by="PhProduct.id")
+    ph_vendors: Mapped[List["PhVendor"]] = relationship(back_populates="session", cascade=CASCADE, order_by="PhVendor.id")
+    ph_listings: Mapped[List["PhListing"]] = relationship(back_populates="session", cascade=CASCADE, order_by="PhListing.id")
 
 
 class Job(Base):
@@ -189,7 +195,7 @@ class Participant(Base):
     __tablename__ = "participant"
     __table_args__ = (
         UniqueConstraint("session_id", "kind", "name"),
-        CheckConstraint("kind IN ('user', 'moderator', 'expert', 'perspective')", name="kind"),
+        CheckConstraint("kind IN ('user', 'moderator', 'expert', 'perspective', 'assistant')", name="kind"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -358,7 +364,7 @@ class MindMapEvidence(Base):
 class Document(Base):
     __tablename__ = "document"
     __table_args__ = (
-        CheckConstraint("kind IN ('outline', 'article')", name="kind"),
+        CheckConstraint("kind IN ('outline', 'article', 'product_report')", name="kind"),
         CheckConstraint("stage IN ('draft', 'final')", name="stage"),
         Index("ix_document_session_kind", "session_id", "kind", "stage"),
     )
@@ -486,3 +492,125 @@ class Publication(Base):
     removed_at: Mapped[Optional[str]] = mapped_column(String(32))
 
     document: Mapped[Document] = relationship(back_populates="publication")
+
+
+# --------------------------------------------------------------------------- product hunt
+
+
+class GeoCache(Base):
+    """Permanent geocoding cache shared across all Product Hunt sessions."""
+
+    __tablename__ = "geo_cache"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    query_key: Mapped[str] = mapped_column(Text, unique=True)
+    lat: Mapped[float] = mapped_column(Float)
+    lng: Mapped[float] = mapped_column(Float)
+    formatted_address: Mapped[Optional[str]] = mapped_column(Text)
+    state_code: Mapped[Optional[str]] = mapped_column(String(16))
+    country_code: Mapped[Optional[str]] = mapped_column(String(8))
+    created_at: Mapped[str] = mapped_column(String(32), default=now)
+
+
+class PhSpec(Base):
+    """Structured search specification parsed from a Product Hunt turn."""
+
+    __tablename__ = "ph_spec"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("session.id", ondelete="CASCADE"), index=True)
+    turn_position: Mapped[int] = mapped_column(Integer, default=0)
+    domain_mode: Mapped[str] = mapped_column(String(24), default="hybrid")
+    category: Mapped[str] = mapped_column(Text, default="")
+    constraints: Mapped[dict] = mapped_column(JSON, default=dict)
+    spec_columns: Mapped[list] = mapped_column(JSON, default=list)
+    geo_anchor: Mapped[Optional[str]] = mapped_column(Text)
+    geo_lat: Mapped[Optional[float]] = mapped_column(Float)
+    geo_lng: Mapped[Optional[float]] = mapped_column(Float)
+    radius_miles: Mapped[Optional[float]] = mapped_column(Float)
+    created_at: Mapped[str] = mapped_column(String(32), default=now)
+
+    session: Mapped["ResearchSession"] = relationship(back_populates="ph_specs")
+
+
+class PhProduct(Base):
+    """Canonical product model discovered during a Product Hunt session."""
+
+    __tablename__ = "ph_product"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("session.id", ondelete="CASCADE"), index=True)
+    brand: Mapped[str] = mapped_column(Text, default="")
+    model_name: Mapped[str] = mapped_column(Text)
+    model_number: Mapped[Optional[str]] = mapped_column(Text)
+    mpn: Mapped[Optional[str]] = mapped_column(Text)
+    upc_ean: Mapped[Optional[str]] = mapped_column(String(64))
+    category: Mapped[Optional[str]] = mapped_column(Text)
+    msrp: Mapped[Optional[float]] = mapped_column(Float)
+    currency: Mapped[str] = mapped_column(String(8), default="USD", server_default="USD")
+    specs: Mapped[dict] = mapped_column(JSON, default=dict)
+    spec_page_id: Mapped[Optional[int]] = mapped_column(ForeignKey("page.id", ondelete="SET NULL"))
+    summary: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[str] = mapped_column(String(32), default=now)
+
+    session: Mapped["ResearchSession"] = relationship(back_populates="ph_products")
+    spec_page: Mapped[Optional[Page]] = relationship()
+    listings: Mapped[List["PhListing"]] = relationship(back_populates="product")
+
+
+class PhVendor(Base):
+    """Manufacturer, local dealer, online retailer, or wholesale supplier."""
+
+    __tablename__ = "ph_vendor"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("session.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(Text)
+    vendor_type: Mapped[str] = mapped_column(String(32), default="online_retailer")
+    website: Mapped[Optional[str]] = mapped_column(Text)
+    phone: Mapped[Optional[str]] = mapped_column(String(64))
+    address: Mapped[Optional[str]] = mapped_column(Text)
+    city: Mapped[Optional[str]] = mapped_column(Text)
+    state: Mapped[Optional[str]] = mapped_column(String(32))
+    lat: Mapped[Optional[float]] = mapped_column(Float)
+    lng: Mapped[Optional[float]] = mapped_column(Float)
+    rating: Mapped[Optional[float]] = mapped_column(Float)
+    review_count: Mapped[Optional[int]] = mapped_column(Integer)
+    created_at: Mapped[str] = mapped_column(String(32), default=now)
+
+    session: Mapped["ResearchSession"] = relationship(back_populates="ph_vendors")
+    listings: Mapped[List["PhListing"]] = relationship(back_populates="vendor")
+
+
+class PhListing(Base):
+    """A concrete priced offer or dealer inventory item found for a Product Hunt session."""
+
+    __tablename__ = "ph_listing"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("session.id", ondelete="CASCADE"), index=True)
+    product_id: Mapped[Optional[int]] = mapped_column(ForeignKey("ph_product.id", ondelete="SET NULL"), index=True)
+    vendor_id: Mapped[Optional[int]] = mapped_column(ForeignKey("ph_vendor.id", ondelete="SET NULL"), index=True)
+    page_id: Mapped[Optional[int]] = mapped_column(ForeignKey("page.id", ondelete="SET NULL"))
+    raw_title: Mapped[str] = mapped_column(Text)
+    url: Mapped[str] = mapped_column(Text)
+    listed_price: Mapped[Optional[float]] = mapped_column(Float)
+    price_type: Mapped[str] = mapped_column(String(24), default="fixed", server_default="fixed")
+    shipping_cost: Mapped[Optional[float]] = mapped_column(Float)
+    landed_price: Mapped[Optional[float]] = mapped_column(Float)
+    currency: Mapped[str] = mapped_column(String(8), default="USD", server_default="USD")
+    moq: Mapped[Optional[int]] = mapped_column(Integer)
+    stock_status: Mapped[str] = mapped_column(String(24), default="unknown", server_default="unknown")
+    condition: Mapped[str] = mapped_column(String(24), default="new", server_default="new")
+    fulfillment: Mapped[Optional[str]] = mapped_column(String(32))
+    distance_miles: Mapped[Optional[float]] = mapped_column(Float)
+    vin_or_sku: Mapped[Optional[str]] = mapped_column(String(120))
+    extracted_specs: Mapped[dict] = mapped_column(JSON, default=dict)
+    extraction_method: Mapped[str] = mapped_column(String(32), default="llm_markdown", server_default="llm_markdown")
+    notes: Mapped[Optional[str]] = mapped_column(Text)
+    scraped_at: Mapped[str] = mapped_column(String(32), default=now)
+
+    session: Mapped["ResearchSession"] = relationship(back_populates="ph_listings")
+    product: Mapped[Optional[PhProduct]] = relationship(back_populates="listings")
+    vendor: Mapped[Optional[PhVendor]] = relationship(back_populates="listings")
+    page: Mapped[Optional[Page]] = relationship()

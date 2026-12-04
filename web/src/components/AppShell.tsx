@@ -3,6 +3,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
 import PublicIcon from '@mui/icons-material/Public';
+import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 import { Box, Button, ButtonBase, CircularProgress, Drawer, IconButton, Link, Typography, useMediaQuery } from '@mui/material';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { ACTIVE, type SessionSummary } from '../../shared/types.ts';
@@ -113,11 +114,20 @@ function Sidebar({ active }: { active: string }) {
 function SessionItem({ session, selected, progress }: { session: SessionSummary; selected: boolean; progress?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
   const busy = ACTIVE.includes(session.status);
-  const Icon = session.mode === 'storm' ? ArticleOutlinedIcon : ForumOutlinedIcon;
+  const Icon =
+    session.mode === 'storm'
+      ? ArticleOutlinedIcon
+      : session.mode === 'product_hunt'
+        ? ShoppingBagOutlinedIcon
+        : ForumOutlinedIcon;
   const problem = ['error', 'auth_error', 'limited', 'interrupted'].includes(session.status);
-  const line = busy
-    ? progress || STATUS_LABEL[session.status]
-    : `${session.mode === 'storm' ? 'Article' : `${session.turnCount} turns`} · ${timeAgo(session.updated ?? session.created)}`;
+  const modeDesc =
+    session.mode === 'storm'
+      ? 'Article'
+      : session.mode === 'product_hunt'
+        ? `Product Hunt · ${session.turnCount} turns`
+        : `${session.turnCount} turns`;
+  const line = busy ? progress || STATUS_LABEL[session.status] : `${modeDesc} · ${timeAgo(session.updated ?? session.created)}`;
 
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest' });

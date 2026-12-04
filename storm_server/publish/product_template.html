@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<meta name="description" content="__DESCRIPTION__">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light">
+<style>
+  :root {
+    --bg: #f6f4ef; --paper: #fff; --ink: #1f2430; --muted: #5d6472; --line: #e3dfd6;
+    --primary: #3f5fa8; --primary-soft: #e8edf7; --primary-line: #c9cfe0;
+    --warn: #b5631c; --warn-soft: #fbefe2; --ok: #2e7d32; --ok-soft: #e7f3e8;
+    --bad: #a62b2b; --bad-soft: #faeaea;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.6 var(--sans); color: var(--ink); background: var(--bg); }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button, input, select { font: inherit; color: inherit; }
+
+  .bar { position: sticky; top: 0; z-index: 20; background: rgba(246,244,239,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar-in { max-width: 1280px; margin: 0 auto; padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .brand { font-weight: 800; letter-spacing: .02em; font-size: 14px; text-transform: uppercase; color: var(--primary); }
+  .spacer { flex: 1; }
+  .tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--paper); }
+  .tabs button { border: 0; background: none; padding: 6px 14px; font-size: 13.5px; cursor: pointer; color: var(--muted); }
+  .tabs button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+  .tabs button:not([aria-pressed="true"]):hover { background: var(--primary-soft); }
+
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 24px 72px; }
+  h1.title { font: 700 30px/1.2 var(--serif); margin: 0 0 10px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; background: var(--paper); border: 1px solid var(--line); }
+  .chip.ok { background: var(--ok-soft); color: var(--ok); border-color: #c5e1c7; }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); border-color: #f0d3b3; }
+  .chip.bad { background: var(--bad-soft); color: var(--bad); border-color: #ebc5c5; }
+  .chip.primary { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-line); }
+
+  details.asked { margin: 0 0 18px; font-size: 14px; color: var(--muted); }
+  details.asked summary { cursor: pointer; width: fit-content; }
+  details.asked p { margin: 8px 0 0; padding: 10px 14px; border-left: 4px solid var(--primary-line); background: var(--paper); border-radius: 0 8px 8px 0; color: var(--ink); }
+
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; margin-bottom: 20px; }
+  .card h2 { margin: 0 0 12px; font: 700 20px/1.3 var(--serif); }
+  .card h3 { margin: 18px 0 8px; font-size: 16px; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+  .filters input, .filters select { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 13.5px; }
+  .filters label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .count { font-size: 13px; color: var(--muted); margin-left: auto; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { padding: 9px 11px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { background: #f3f1eb; font-weight: 600; white-space: nowrap; position: sticky; top: 0; }
+  tr:last-child td { border-bottom: 0; }
+  tr:hover td { background: #faf9f5; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sub { display: block; font-size: 12px; color: var(--muted); }
+
+  .md h1, .md h2, .md h3 { font-family: var(--serif); margin-top: 1.2em; margin-bottom: .4em; }
+  .md p { margin: .5em 0; }
+  .md ul, .md ol { padding-left: 22px; }
+  .md table { margin: 12px 0; border: 1px solid var(--line); }
+  .cite { font-size: 11px; vertical-align: super; padding: 0 2px; font-weight: 600; }
+
+  .sources { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .sources li { padding: 8px 12px; background: var(--bg); border-radius: 8px; border: 1px solid var(--line); font-size: 13.5px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <span class="brand">Product Hunt</span>
+    <span class="spacer"></span>
+    <nav class="tabs" role="tablist" aria-label="Report views">
+      <button type="button" data-tab="overview" aria-pressed="true">Overview</button>
+      <button type="button" data-tab="specs" aria-pressed="false">Spec Matrix</button>
+      <button type="button" data-tab="listings" aria-pressed="false">Listings</button>
+      <button type="button" data-tab="vendors" aria-pressed="false">Vendors &amp; Sources</button>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap" id="app"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function () {
+  const data = JSON.parse(document.getElementById('data').textContent);
+  const app = document.getElementById('app');
+  let activeTab = 'overview';
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function safeUrl(u) {
+    return /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
+  }
+
+  function fmtMoney(v, cur) {
+    if (v == null || Number.isNaN(Number(v))) return '—';
+    const n = Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return (cur || 'USD') === 'USD' ? '$' + n : n + ' ' + cur;
+  }
+
+  function stockChip(s) {
+    const map = {
+      in_stock: ['In Stock', 'ok'],
+      low_stock: ['Low Stock', 'warn'],
+      on_order: ['On Order', 'warn'],
+      in_transit: ['In Transit', 'warn'],
+      out_of_stock: ['Out of Stock', 'bad'],
+      unknown: ['Unknown', ''],
+    };
+    const pair = map[s] || [s || 'Unknown', ''];
+    return '<span class="chip ' + pair[1] + '">' + esc(pair[0]) + '</span>';
+  }
+
+  function renderInline(line) {
+    let s = esc(line);
+    s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    s = s.replace(/\[(\d+)\]/g, function (_, n) {
+      const src = data.sources[n];
+      if (!src || !safeUrl(src.url)) return '<span class="cite">[' + n + ']</span>';
+      return '<a class="cite" href="' + esc(src.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(src.title) + '">[' + n + ']</a>';
+    });
+    return s;
+  }
+
+  function renderMarkdown(md) {
+    if (!md) return '<p class="sub">No synthesis written yet.</p>';
+    const lines = String(md).replace(/\r\n/g, '\n').split('\n');
+    let html = '';
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) { i++; continue; }
+      // Heading
+      const hm = line.match(/^(#{1,4})\s+(.*)$/);
+      if (hm) {
+        const lvl = Math.min(4, hm[1].length + 1);
+        html += '<h' + lvl + '>' + renderInline(hm[2]) + '</h' + lvl + '>';
+        i++; continue;
+      }
+      // GFM table
+      if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]+\s*$/.test(lines[i + 1])) {
+        const parseRow = (r) => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+        const head = parseRow(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+          rows.push(parseRow(lines[i]));
+          i++;
+        }
+        html += '<div class="table-wrap"><table><thead><tr>' + head.map(h => '<th>' + renderInline(h) + '</th>').join('') + '</tr></thead><tbody>'
+          + rows.map(r => '<tr>' + r.map(c => '<td>' + renderInline(c) + '</td>').join('') + '</tr>').join('')
+          + '</tbody></table></div>';
+        continue;
+      }
+      // Bullet list
+      if (/^\s*[-*•]\s+/.test(line)) {
+        html += '<ul>';
+        while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
+          html += '<li>' + renderInline(lines[i].replace(/^\s*[-*•]\s+/, '')) + '</li>';
+          i++;
+        }
+        html += '</ul>';
+        continue;
+      }
+      // Paragraph
+      const para = [];
+      while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|\s*[-*•]\s)/.test(lines[i])) {
+        para.push(lines[i]);
+        i++;
+      }
+      html += '<p>' + renderInline(para.join(' ')) + '</p>';
+    }
+    return '<div class="md">' + html + '</div>';
+  }
+
+  function renderHeader() {
+    const spec = data.spec || {};
+    const chips = [
+      '<span class="chip primary">' + esc((spec.domainMode || 'hybrid').replace('_', ' ')) + '</span>',
+      '<span class="chip">' + data.products.length + ' products</span>',
+      '<span class="chip">' + data.listings.length + ' listings</span>',
+      '<span class="chip">' + data.vendors.length + ' vendors</span>',
+    ];
+    if (spec.geoAnchor) {
+      chips.push('<span class="chip">' + esc(spec.geoAnchor) + (spec.radiusMiles ? ' · ' + spec.radiusMiles + ' mi' : '') + '</span>');
+    }
+    const meta = [];
+    if (data.published) meta.push('Generated ' + esc(data.published));
+    if (data.updated) meta.push('Updated ' + esc(data.updated));
+    if (data.model) meta.push(esc(data.model));
+
+    let out = '<h1 class="title">' + esc(data.title) + '</h1>';
+    if (meta.length) out += '<div class="meta">' + meta.map(m => '<span>' + m + '</span>').join('') + '</div>';
+    out += '<div class="chips">' + chips.join('') + '</div>';
+    if (data.topic) {
+      out += '<details class="asked"><summary>Show original query</summary><p>' + esc(data.topic) + '</p></details>';
+    }
+    return out;
+  }
+
+  function renderSpecsTab() {
+    const spec = data.spec || {};
+    const cols = [...(spec.specColumns || [])];
+    data.products.forEach(p => Object.keys(p.specs || {}).forEach(k => { if (!cols.includes(k)) cols.push(k); }));
+    if (!data.products.length) return '<div class="card"><p class="sub">No canonical products extracted yet.</p></div>';
+    return '<div class="card"><h2>Specification Comparison Matrix</h2><div class="table-wrap"><table><thead><tr>'
+      + '<th>Brand &amp; Model</th><th class="num">MSRP</th>'
+      + cols.map(c => '<th>' + esc(c) + '</th>').join('')
+      + '<th>Spec Sheet</th></tr></thead><tbody>'
+      + data.products.map(p => {
+        const url = safeUrl(p.specUrl);
+        return '<tr><td><strong>' + esc((p.brand ? p.brand + ' ' : '') + p.modelName) + '</strong>'
+          + (p.mpn || p.modelNumber ? '<span class="sub">' + esc(p.mpn || p.modelNumber) + '</span>' : '') + '</td>'
+          + '<td class="num">' + fmtMoney(p.msrp, p.currency) + '</td>'
+          + cols.map(c => '<td>' + esc((p.specs || {})[c] ?? '—') + '</td>').join('')
+          + '<td>' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Source ↗</a>' : '—') + '</td></tr>';
+      }).join('')
+      + '</tbody></table></div></div>';
+  }
+
+  const filterState = { q: '', stock: 'all', maxPrice: '', maxDist: '', sort: 'price_asc' };
+
+  function filteredListings() {
+    const q = filterState.q.trim().toLowerCase();
+    const maxP = filterState.maxPrice ? Number(filterState.maxPrice) : null;
+    const maxD = filterState.maxDist ? Number(filterState.maxDist) : null;
+    let list = data.listings.filter(l => {
+      if (q) {
+        const hay = [l.rawTitle, l.productName, l.vendorName, l.vendorLocation, l.vinOrSku, l.notes].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (filterState.stock === 'in_stock' && l.stockStatus !== 'in_stock' && l.stockStatus !== 'low_stock') return false;
+      if (filterState.stock === 'call_for_price' && l.priceType !== 'call_for_price') return false;
+      if (filterState.stock === 'on_order' && l.stockStatus !== 'on_order' && l.stockStatus !== 'in_transit') return false;
+      const eff = l.landedPrice != null ? l.landedPrice : l.listedPrice;
+      if (maxP != null && !Number.isNaN(maxP) && eff != null && eff > maxP) return false;
+      if (maxD != null && !Number.isNaN(maxD) && l.distanceMiles != null && l.distanceMiles > maxD) return false;
+      return true;
+    });
+    const numOrInf = (v) => v == null ? Number.POSITIVE_INFINITY : Number(v);
+    list = [...list].sort((a, b) => {
+      if (filterState.sort === 'price_asc') return numOrInf(a.landedPrice ?? a.listedPrice) - numOrInf(b.landedPrice ?? b.listedPrice);
+      if (filterState.sort === 'price_desc') return numOrInf(-(a.landedPrice ?? a.listedPrice ?? -1e12)) - numOrInf(-(b.landedPrice ?? b.listedPrice ?? -1e12));
+      if (filterState.sort === 'dist_asc') return numOrInf(a.distanceMiles) - numOrInf(b.distanceMiles);
+      return String(a.vendorName || '').localeCompare(String(b.vendorName || ''));
+    });
+    return list;
+  }
+
+  function renderListingsRows() {
+    const rows = filteredListings();
+    const elCount = document.getElementById('list-count');
+    if (elCount) elCount.textContent = rows.length + ' of ' + data.listings.length + ' listings';
+    const tbody = document.getElementById('list-tbody');
+    if (!tbody) return;
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="9" class="sub">No listings match the current filters.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(l => {
+      const url = safeUrl(l.url);
+      const priceCell = l.priceType === 'call_for_price' && l.listedPrice == null
+        ? '<span class="chip warn">Call for Price</span>'
+        : '<strong>' + fmtMoney(l.landedPrice ?? l.listedPrice, l.currency) + '</strong>'
+          + (l.shippingCost ? '<span class="sub">+' + fmtMoney(l.shippingCost, l.currency) + ' ship</span>' : '')
+          + (l.moq && l.moq > 1 ? '<span class="sub">MOQ ' + l.moq + '</span>' : '');
+      return '<tr>'
+        + '<td>' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"><strong>' + esc(l.rawTitle) + '</strong> ↗</a>' : '<strong>' + esc(l.rawTitle) + '</strong>')
+        + (l.productName ? '<span class="sub">' + esc(l.productName) + '</span>' : '')
+        + (l.vinOrSku ? '<span class="sub">SKU/VIN: ' + esc(l.vinOrSku) + '</span>' : '') + '</td>'
+        + '<td class="num">' + priceCell + '</td>'
+        + '<td>' + stockChip(l.stockStatus) + '</td>'
+        + '<td>' + esc(l.condition || 'new') + (l.fulfillment ? '<span class="sub">' + esc(l.fulfillment) + '</span>' : '') + '</td>'
+        + '<td>' + esc(l.vendorName || '—') + (l.vendorLocation ? '<span class="sub">' + esc(l.vendorLocation) + '</span>' : '') + '</td>'
+        + '<td class="num">' + (l.distanceMiles != null ? esc(l.distanceMiles) + ' mi' : '—') + '</td>'
+        + '<td>' + esc(l.notes || '') + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  function renderListingsTab() {
+    const hasGeo = data.listings.some(l => l.distanceMiles != null);
+    return '<div class="card"><h2>Listings &amp; Inventory</h2>'
+      + '<div class="filters">'
+      + '<input id="f-q" type="search" placeholder="Filter title, model, vendor…" value="' + esc(filterState.q) + '">'
+      + '<label>Status <select id="f-stock">'
+      + '<option value="all">All</option><option value="in_stock">In Stock</option>'
+      + '<option value="call_for_price">Call for Price</option><option value="on_order">On Order / Transit</option>'
+      + '</select></label>'
+      + '<label>Max $ <input id="f-price" type="number" min="0" style="width:96px" placeholder="Any" value="' + esc(filterState.maxPrice) + '"></label>'
+      + (hasGeo ? '<label>Max mi <input id="f-dist" type="number" min="0" style="width:86px" placeholder="Any" value="' + esc(filterState.maxDist) + '"></label>' : '')
+      + '<label>Sort <select id="f-sort">'
+      + '<option value="price_asc">Price: Low → High</option><option value="price_desc">Price: High → Low</option>'
+      + (hasGeo ? '<option value="dist_asc">Distance: Nearest</option>' : '')
+      + '<option value="vendor">Vendor A → Z</option></select></label>'
+      + '<span class="count" id="list-count"></span></div>'
+      + '<div class="table-wrap"><table><thead><tr>'
+      + '<th>Listing / Matched Product</th><th class="num">Landed Price</th><th>Stock</th><th>Condition</th><th>Vendor</th><th class="num">Distance</th><th>Notes</th>'
+      + '</tr></thead><tbody id="list-tbody"></tbody></table></div></div>';
+  }
+
+  function renderVendorsTab() {
+    const vHtml = !data.vendors.length
+      ? '<p class="sub">No vendors recorded.</p>'
+      : '<div class="table-wrap"><table><thead><tr><th>Vendor</th><th>Type</th><th>Location</th><th>Phone</th><th class="num">Rating</th><th>Website</th></tr></thead><tbody>'
+        + data.vendors.map(v => {
+          const u = safeUrl(v.website);
+          return '<tr><td><strong>' + esc(v.name) + '</strong></td>'
+            + '<td>' + esc((v.vendorType || '').replace('_', ' ')) + '</td>'
+            + '<td>' + esc([v.address, v.city, v.state].filter(Boolean).join(', ') || '—') + '</td>'
+            + '<td>' + esc(v.phone || '—') + '</td>'
+            + '<td class="num">' + (v.rating != null ? esc(v.rating) + (v.reviewCount ? ' (' + v.reviewCount + ')' : '') : '—') + '</td>'
+            + '<td>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(u) + '</a>' : '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+
+    const srcNums = Object.keys(data.sources).sort((a, b) => Number(a) - Number(b));
+    const sHtml = !srcNums.length
+      ? '<p class="sub">No sources cited.</p>'
+      : '<ul class="sources">' + srcNums.map(n => {
+        const s = data.sources[n];
+        const u = safeUrl(s.url);
+        return '<li><strong>[' + n + ']</strong> ' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title || u) + '</a>' : esc(s.title)) + '</li>';
+      }).join('') + '</ul>';
+
+    return '<div class="card"><h2>Vendors &amp; Dealers</h2>' + vHtml + '</div>'
+      + '<div class="card"><h2>Cited Sources</h2>' + sHtml + '</div>';
+  }
+
+  function bindListingsFilters() {
+    const fq = document.getElementById('f-q');
+    const fs = document.getElementById('f-stock');
+    const fp = document.getElementById('f-price');
+    const fd = document.getElementById('f-dist');
+    const fso = document.getElementById('f-sort');
+    if (fs) fs.value = filterState.stock;
+    if (fso) fso.value = filterState.sort;
+    const sync = () => {
+      filterState.q = fq ? fq.value : '';
+      filterState.stock = fs ? fs.value : 'all';
+      filterState.maxPrice = fp ? fp.value : '';
+      filterState.maxDist = fd ? fd.value : '';
+      filterState.sort = fso ? fso.value : 'price_asc';
+      renderListingsRows();
+    };
+    [fq, fs, fp, fd, fso].forEach(el => { if (el) el.addEventListener('input', sync); });
+    renderListingsRows();
+  }
+
+  function render() {
+    let body = '';
+    if (activeTab === 'overview') {
+      body = '<div class="card">' + renderMarkdown(data.markdown) + '</div>' + renderSpecsTab();
+    } else if (activeTab === 'specs') {
+      body = renderSpecsTab();
+    } else if (activeTab === 'listings') {
+      body = renderListingsTab();
+    } else {
+      body = renderVendorsTab();
+    }
+    app.innerHTML = renderHeader() + body;
+    if (activeTab === 'listings') bindListingsFilters();
+  }
+
+  document.querySelectorAll('.tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeTab = btn.dataset.tab;
+      document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      render();
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

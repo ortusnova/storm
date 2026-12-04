@@ -32,9 +32,9 @@ from .models import (
 )
 
 CITATION = re.compile(r"\[(\d+)\]")
-MODE = {"round_table": "costorm", "article": "storm"}
+MODE = {"round_table": "costorm", "article": "storm", "product_hunt": "product_hunt"}
 KIND = {v: k for k, v in MODE.items()}
-SPEAKER = {"user": "guest", "moderator": "moderator", "expert": "expert", "perspective": "expert"}
+SPEAKER = {"user": "guest", "moderator": "moderator", "expert": "expert", "perspective": "expert", "assistant": "expert"}
 ARTICLE_STAGES = ("research", "outline", "article", "polish")
 
 
@@ -67,9 +67,9 @@ def settled_status(db: Db, row: ResearchSession) -> tuple:
     job = last_job(db, row.id)
     if job is not None:
         if job.ended_at is None:
-            # The server stopped mid-job. A round table keeps every finished turn, so
-            # only one that never got through its warm start needs anything.
-            if row.kind == "round_table" and turn_count(db, row.id):
+            # The server stopped mid-job. Multi-turn sessions keep every finished turn, so
+            # only one that never got through its first turn needs anything.
+            if row.kind in ("round_table", "product_hunt") and turn_count(db, row.id):
                 return "idle", None, job.warning
             return "interrupted", job.error, job.warning
         return job.outcome or "idle", job.error, job.warning
@@ -97,7 +97,9 @@ def summary(db: Db, row: ResearchSession, live: Optional[dict] = None) -> dict:
         status, error, warning = live["status"], None, live.get("warning")
     updated = max(filter(None, [row.created_at, job and job.started_at, job and job.ended_at]))
     has_report = db.scalar(
-        select(Document.id).where(Document.session_id == row.id, Document.kind == "article").limit(1)
+        select(Document.id)
+        .where(Document.session_id == row.id, Document.kind.in_(("article", "product_report")))
+        .limit(1)
     ) is not None
     return {
         "id": row.id,

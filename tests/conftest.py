@@ -48,6 +48,7 @@ def fake_engines(monkeypatch):
     monkeypatch.setattr(providers.AnthropicSubscription, "available", lambda self: True)
     monkeypatch.setattr(providers.AnthropicApiKey, "available", lambda self: False)
     monkeypatch.setattr(providers.OpenAIApiKey, "available", lambda self: False)
+    monkeypatch.setattr(providers.AgyAcpProvider, "available", lambda self: False)
     monkeypatch.setattr(
         providers.AnthropicSubscription,
         "fetch_models",

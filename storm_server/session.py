@@ -70,6 +70,7 @@ class Session:
                 "perspectives": row.perspectives,
                 "questions": row.questions,
                 "outputStyle": row.output_style,
+                "domainMode": row.domain_mode or "auto",
             }
             self.topic = read.topic_of(db, sid)
 
