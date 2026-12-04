@@ -1,5 +1,5 @@
 import { Chip, CircularProgress } from '@mui/material';
-import { ACTIVE, type Status } from '../../shared/types.ts';
+import { ACTIVE, type Mode, type Status } from '../../shared/types.ts';
 import { STATUS_COLOR, STATUS_LABEL } from '../theme.ts';
 
 export default function StatusChip({ status }: { status: Status }) {
@@ -15,6 +15,12 @@ export default function StatusChip({ status }: { status: Status }) {
   );
 }
 
-export function ModeChip({ mode }: { mode: 'costorm' | 'storm' }) {
-  return <Chip size="small" variant="outlined" label={mode === 'storm' ? 'Article' : 'Round table'} />;
+const MODE_LABELS: Record<Mode, string> = {
+  costorm: 'Round table',
+  storm: 'Article',
+  product_hunt: 'Product Hunt',
+};
+
+export function ModeChip({ mode }: { mode: Mode }) {
+  return <Chip size="small" variant="outlined" label={MODE_LABELS[mode] ?? mode} />;
 }

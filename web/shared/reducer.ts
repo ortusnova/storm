@@ -5,6 +5,12 @@ import type {
   Expert,
   Job,
   MindMapNode,
+  PhListing,
+  PhProduct,
+  PhSpec,
+  PhVendor,
+  ProductHuntReport,
+  ProductHuntSnapshot,
   Progress,
   Report,
   ServerEvent,
@@ -42,6 +48,15 @@ function withStorm(state: SessionState, seq: number, change: (s: StormSnapshot) 
   return { ...state, snapshot: { ...state.snapshot, ...change(state.snapshot), seq } };
 }
 
+function withProductHunt(
+  state: SessionState,
+  seq: number,
+  change: (s: ProductHuntSnapshot) => Partial<ProductHuntSnapshot>,
+): SessionState {
+  if (state.snapshot.mode !== 'product_hunt') return state;
+  return { ...state, snapshot: { ...state.snapshot, ...change(state.snapshot), seq } };
+}
+
 /** Applies one server event. Every event may repeat something the snapshot already has. */
 export function reduce(state: SessionState, event: ServerEvent): SessionState {
   if (event.seq <= state.snapshot.seq && event.type !== 'resync') return state;
@@ -76,6 +91,14 @@ export function reduce(state: SessionState, event: ServerEvent): SessionState {
       return { ...state, stale: true };
 
     case 'turn':
+      if (state.snapshot.mode === 'product_hunt') {
+        return withProductHunt(state, seq, (s) => {
+          const turn = data as Turn;
+          const turns = [...s.turns];
+          turns[turn.index] = turn;
+          return { turns, turnCount: Math.max(s.turnCount, turn.index + 1) };
+        });
+      }
       return withCoStorm(state, seq, (s) => {
         const turn = data as Turn;
         const turns = [...s.turns];
@@ -83,7 +106,28 @@ export function reduce(state: SessionState, event: ServerEvent): SessionState {
         return { turns, turnCount: Math.max(s.turnCount, turn.index + 1) };
       });
     case 'sources':
+      if (state.snapshot.mode === 'product_hunt') {
+        return withProductHunt(state, seq, (s) => ({ sources: { ...s.sources, ...(data as Sources) } }));
+      }
       return withCoStorm(state, seq, (s) => ({ sources: { ...s.sources, ...(data as Sources) } }));
+    case 'hunt.data':
+      return withProductHunt(state, seq, () => {
+        const payload = data as {
+          spec: PhSpec | null;
+          products: PhProduct[];
+          vendors: PhVendor[];
+          listings: PhListing[];
+          report: ProductHuntReport | null;
+        };
+        return {
+          spec: payload.spec,
+          products: payload.products,
+          vendors: payload.vendors,
+          listings: payload.listings,
+          report: payload.report,
+          hasReport: payload.report !== null,
+        };
+      });
     case 'mindmap':
       return withCoStorm(state, seq, () => ({ mindMap: data as MindMapNode }));
     case 'experts':
@@ -97,15 +141,22 @@ export function reduce(state: SessionState, event: ServerEvent): SessionState {
         : withCoStorm(state, seq, (s) => ({ report: s.report && { ...s.report, visual: data as Visual } }));
 
     case 'publication':
-      return state.snapshot.mode === 'storm'
-        ? withStorm(state, seq, (s) => ({
-            article: s.article && { ...s.article, publication: data as Publication | null },
-            published: data !== null,
-          }))
-        : withCoStorm(state, seq, (s) => ({
-            report: s.report && { ...s.report, publication: data as Publication | null },
-            published: data !== null,
-          }));
+      if (state.snapshot.mode === 'storm') {
+        return withStorm(state, seq, (s) => ({
+          article: s.article && { ...s.article, publication: data as Publication | null },
+          published: data !== null,
+        }));
+      }
+      if (state.snapshot.mode === 'product_hunt') {
+        return withProductHunt(state, seq, (s) => ({
+          report: s.report && { ...s.report, publication: data as Publication | null },
+          published: data !== null,
+        }));
+      }
+      return withCoStorm(state, seq, (s) => ({
+        report: s.report && { ...s.report, publication: data as Publication | null },
+        published: data !== null,
+      }));
 
     case 'storm.phase':
       return withStorm(state, seq, () => ({ phase: data as StormPhase }));

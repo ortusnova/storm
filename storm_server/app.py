@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -105,10 +105,13 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
     async def invalid(_, exc):
         return JSONResponse({"detail": str(exc)}, status_code=400)
 
-    def session_of(request: Request, sid: str, mode: Optional[str] = None):
+    def session_of(request: Request, sid: str, mode: Optional[str] = None, modes: Optional[tuple] = None):
         session = manager(request).get(sid)
-        if mode and session.mode != mode:
-            raise Invalid(f"Only {'round-table' if mode == 'costorm' else 'article'} sessions do that.")
+        allowed = modes or ((mode,) if mode else None)
+        if allowed and session.mode not in allowed:
+            labels = {"costorm": "round-table", "storm": "article", "product_hunt": "product-hunt"}
+            names = " or ".join(labels.get(m, m) for m in allowed)
+            raise Invalid(f"Only {names} sessions do that.")
         return session
 
     # -- service ----------------------------------------------------------
@@ -147,6 +150,7 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
             "search": search.default_search(),
             "costorm": {"experts": 3, "resultsPerQuery": 6},
             "storm": {"perspectives": 3, "questions": 3, "resultsPerQuery": 3},
+            "product_hunt": {"resultsPerQuery": 5, "domainMode": "auto"},
         }
 
     # -- sessions ---------------------------------------------------------
@@ -179,7 +183,7 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
 
     @app.post("/api/sessions/{sid}/messages", status_code=202)
     async def message(request: Request, sid: str, body: Message):
-        return session_of(request, sid, "costorm").start_message(body.text)
+        return session_of(request, sid, modes=("costorm", "product_hunt")).start_message(body.text)
 
     @app.post("/api/sessions/{sid}/autoplay", status_code=202)
     async def autoplay(request: Request, sid: str, body: Autoplay):
@@ -223,6 +227,8 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
         session = session_of(request, sid)
         if session.mode == "storm":
             text = await asyncio.to_thread(session.article_markdown)
+        elif session.mode == "product_hunt":
+            text = await asyncio.to_thread(session.report_markdown)
         else:
             text = ((await asyncio.to_thread(session.report)) or {}).get("markdown")
         if text is None:
@@ -231,6 +237,29 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
         return PlainTextResponse(
             text, media_type="text/markdown", headers={"Content-Disposition": f'attachment; filename="{name}"'}
         )
+
+    @app.get("/api/sessions/{sid}/export.ods")
+    async def export_ods(request: Request, sid: str):
+        session = session_of(request, sid, "product_hunt")
+        data = await asyncio.to_thread(session.export_ods)
+        return Response(
+            content=data,
+            media_type="application/vnd.oasis.opendocument.spreadsheet",
+            headers={"Content-Disposition": f'attachment; filename="{session.id}.ods"'},
+        )
+
+    @app.get("/api/sessions/{sid}/export.html", response_class=HTMLResponse)
+    async def export_html(
+        request: Request,
+        sid: str,
+        title: Optional[str] = None,
+        showQuestion: bool = True,
+        download: bool = False,
+    ):
+        session = session_of(request, sid, "product_hunt")
+        html = await asyncio.to_thread(session.export_html, title, showQuestion)
+        headers = {"Content-Disposition": f'attachment; filename="{session.id}.html"'} if download else {}
+        return HTMLResponse(html, headers=headers)
 
     @app.get("/api/sessions/{sid}/reports/{at_turn}")
     async def old_report(request: Request, sid: str, at_turn: int):

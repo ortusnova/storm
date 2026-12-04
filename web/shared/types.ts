@@ -1,6 +1,7 @@
 // The JSON the server sends (storm_server/serialize.py and the session classes).
 
-export type Mode = 'costorm' | 'storm';
+export type Mode = 'costorm' | 'storm' | 'product_hunt';
+export type DomainMode = 'auto' | 'local_physical' | 'ecommerce' | 'hybrid';
 
 /** What the finished document looks like: the cited text as written, or the same content as visuals. */
 export type OutputStyle = 'article' | 'visual';
@@ -255,7 +256,93 @@ export interface PublishingStatus {
   setup: string;
 }
 
-export type Snapshot = CoStormSnapshot | StormSnapshot;
+export interface PhSpec {
+  domainMode: DomainMode;
+  category: string;
+  constraints: Record<string, unknown>;
+  specColumns: string[];
+  geoAnchor: string | null;
+  geoLat: number | null;
+  geoLng: number | null;
+  radiusMiles: number | null;
+}
+
+export interface PhProduct {
+  id: number;
+  brand: string;
+  modelName: string;
+  modelNumber: string | null;
+  mpn: string | null;
+  upcEan: string | null;
+  category: string | null;
+  msrp: number | null;
+  currency: string;
+  specs: Record<string, unknown>;
+  specUrl: string | null;
+  summary: string | null;
+}
+
+export interface PhVendor {
+  id: number;
+  name: string;
+  vendorType: string;
+  website: string | null;
+  phone: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  lat: number | null;
+  lng: number | null;
+  rating: number | null;
+  reviewCount: number | null;
+}
+
+export interface PhListing {
+  id: number;
+  productId: number | null;
+  productName: string | null;
+  vendorId: number | null;
+  vendorName: string | null;
+  vendorLocation: string | null;
+  rawTitle: string;
+  url: string;
+  listedPrice: number | null;
+  priceType: string;
+  shippingCost: number | null;
+  landedPrice: number | null;
+  currency: string;
+  moq: number | null;
+  stockStatus: string;
+  condition: string;
+  fulfillment: string | null;
+  distanceMiles: number | null;
+  vinOrSku: string | null;
+  specs: Record<string, unknown>;
+  extractionMethod: string;
+  notes: string | null;
+  scrapedAt: string;
+}
+
+export interface ProductHuntReport {
+  markdown: string;
+  atTurn: number | null;
+  created: string | null;
+  publication: Publication | null;
+}
+
+export interface ProductHuntSnapshot extends SnapshotBase {
+  mode: 'product_hunt';
+  domainMode: DomainMode;
+  spec: PhSpec | null;
+  turns: Turn[];
+  products: PhProduct[];
+  vendors: PhVendor[];
+  listings: PhListing[];
+  sources: Sources;
+  report: ProductHuntReport | null;
+}
+
+export type Snapshot = CoStormSnapshot | StormSnapshot | ProductHuntSnapshot;
 
 export interface ServerEvent {
   seq: number;
@@ -305,6 +392,7 @@ export interface Config {
   search: string;
   costorm: { experts: number; resultsPerQuery: number };
   storm: { perspectives: number; questions: number; resultsPerQuery: number };
+  product_hunt: { resultsPerQuery: number; domainMode: DomainMode };
 }
 
 export const ACTIVE: Status[] = ['queued', 'running', 'stopping'];

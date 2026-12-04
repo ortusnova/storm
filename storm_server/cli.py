@@ -160,6 +160,17 @@ def api(method: str, path: str, **kwargs):
     return r.json() if "json" in r.headers.get("content-type", "") else r.text
 
 
+def api_bytes(path: str, params: dict = None) -> bytes:
+    r = requests.get(f"{BASE}/api{path}", params=params, timeout=60)
+    if r.status_code >= 400:
+        try:
+            body = r.json()
+        except ValueError:
+            body = {"detail": r.text}
+        raise ApiError(r.status_code, body.get("detail", r.reason), body)
+    return r.content
+
+
 class Events(threading.Thread):
     """Follows a session's event stream into a queue, reconnecting where it left off."""
 
@@ -316,7 +327,8 @@ def open_or_create(target: str, mode: str, options: dict) -> tuple:
         try:
             snap = api("GET", f"/sessions/{target}")
             if snap["mode"] != mode:
-                sys.exit(f"{target} is a {'round-table' if snap['mode'] == 'costorm' else 'article'} session.")
+                labels = {"costorm": "round-table", "storm": "article", "product_hunt": "product-hunt"}
+                sys.exit(f"{target} is a {labels.get(snap['mode'], snap['mode'])} session.")
             return snap, False
         except ApiError as e:
             if e.status != 404:
@@ -397,6 +409,124 @@ def chat(args):
             run_job(follower, "POST", "/step")
 
 
+HUNT_HELP = """
+  <any text>               follow up: filter, compare, or expand search to new dealers/sites
+  /export [file.ods|html|md]  export results (.ods spreadsheet by default)
+  /publish                 publish the interactive HTML report to Cloudflare Pages
+  /unpublish               take the published page down
+  /stop                    stop a running search/extraction job
+  /usage                   token usage of this session
+  /web                     the address of this session in the browser
+  /help                    this help
+  /quit                    leave; the session stays on the server
+"""
+
+
+def _write_export(sid: str, fmt: str, out_path: "Path | None" = None) -> Path:
+    fmt = fmt.lower().lstrip(".")
+    if fmt == "ods":
+        data = api_bytes(f"/sessions/{sid}/export.ods")
+    elif fmt == "html":
+        data = api_bytes(f"/sessions/{sid}/export.html")
+    elif fmt in ("md", "markdown"):
+        fmt = "md"
+        data = api_bytes(f"/sessions/{sid}/report.md")
+    else:
+        sys.exit(f"Unknown export format {fmt!r}; use ods, html, or md.")
+    dest = out_path or Path(f"{sid}.{fmt}")
+    dest.write_bytes(data)
+    return dest
+
+
+def hunt(args):
+    ensure_server()
+    options = {
+        k: v
+        for k, v in {
+            "domainMode": args.domain,
+            "resultsPerQuery": args.results_per_query,
+            "strongModel": args.strong_model,
+            "fastModel": args.fast_model,
+            "search": args.search,
+        }.items()
+        if v
+    }
+    snap, created = open_or_create(args.target, "product_hunt", options)
+    follower = Follower(snap)
+    print(f"{BOLD}{snap['topic']}{RESET}  {DIM}{snap['id']} · {web_url(snap['id'])}{RESET}")
+    for turn in snap.get("turns", [])[-3:]:
+        print_turn(turn, follower.sources)
+    if created or snap.get("job") or snap["status"] in ("queued", "running", "stopping"):
+        if snap["turnCount"] == 0 or created:
+            print("Product Hunt: planning, searching, extracting specs and listings…")
+        follower.wait()
+    elif snap["turnCount"] == 0:
+        print("The initial hunt did not finish; starting it again.")
+        run_job(follower, "POST", "/resume")
+
+    if args.out:
+        out_path = Path(args.out)
+        fmt = out_path.suffix.lstrip(".") or "ods"
+        dest = _write_export(snap["id"], fmt, out_path)
+        print(f"Exported: {dest}")
+        if args.once:
+            return
+
+    if args.once:
+        return
+
+    print("Type a follow-up question or /help for commands.\n")
+    while True:
+        follower.drain()
+        try:
+            line = input(f"{BOLD}hunt>{RESET} ").strip()
+        except (EOFError, KeyboardInterrupt):
+            line = "/quit"
+        if line in ("/quit", "/exit"):
+            print(f"Session {snap['id']} stays on the server; ./storm hunt {snap['id']} to come back.")
+            return
+        if line == "/help":
+            print(HUNT_HELP)
+        elif line == "/usage":
+            print_usage(api("GET", f"/sessions/{snap['id']}")["usage"])
+        elif line == "/web":
+            print(web_url(snap["id"]))
+        elif line == "/stop":
+            print("Stopping…" if api("POST", f"/sessions/{snap['id']}/stop")["stopping"] else "Nothing to stop.")
+        elif line.startswith("/export"):
+            parts = line.split(maxsplit=1)
+            if len(parts) == 2:
+                out_path = Path(parts[1].strip())
+                fmt = out_path.suffix.lstrip(".") or "ods"
+            else:
+                out_path = None
+                fmt = "ods"
+            dest = _write_export(snap["id"], fmt, out_path)
+            print(f"Exported: {dest}")
+        elif line == "/publish":
+            end = run_job(follower, "POST", "/publish", json={"title": None, "showQuestion": False})
+            if end.get("status") in ("done", "idle"):
+                pub = published_page(api("GET", f"/sessions/{snap['id']}"))
+                if pub:
+                    print(f"Published: {pub['url']}")
+        elif line == "/unpublish":
+            end = run_job(follower, "DELETE", "/publish")
+            if end.get("status") in ("done", "idle"):
+                print("Unpublished.")
+        elif line.startswith("/"):
+            print("Unknown command. /help lists commands.")
+        elif line:
+            run_job(follower, "POST", "/messages", json={"text": line})
+
+
+def export_session(args):
+    ensure_server()
+    out_path = Path(args.output) if args.output else None
+    fmt = args.format or (out_path.suffix.lstrip(".") if out_path else "ods")
+    dest = _write_export(args.session, fmt, out_path)
+    print(f"Exported: {dest}")
+
+
 def article(args):
     ensure_server()
     options = {k: v for k, v in {"perspectives": args.perspectives, "questions": args.questions,
@@ -466,10 +596,10 @@ def list_sessions(_args):
     if not sessions:
         print("No sessions yet.")
     for s in sessions:
-        kind = "round table" if s["mode"] == "costorm" else "article"
-        detail = f"{s['turnCount']} turns" if s["mode"] == "costorm" else ("done" if s["hasReport"] else "")
+        kind = {"costorm": "round table", "storm": "article", "product_hunt": "product hunt"}.get(s["mode"], s["mode"])
+        detail = f"{s['turnCount']} turns" if s["mode"] in ("costorm", "product_hunt") else ("done" if s["hasReport"] else "")
         shared = f"  {CYAN}published{RESET}" if s.get("published") else ""
-        print(f"{s['id']:<60} {kind:<12} {s['status']:<12} {DIM}{detail}{RESET}{shared}")
+        print(f"{s['id']:<60} {kind:<13} {s['status']:<12} {DIM}{detail}{RESET}{shared}")
 
 
 def list_models(args):
@@ -646,6 +776,23 @@ def main(argv=None):
             p.add_argument("--perspectives", type=int)
             p.add_argument("--questions", type=int, help="questions per perspective")
         p.set_defaults(func=func)
+
+    p = sub.add_parser("hunt", help="product research & comparison (Product Hunt)")
+    p.add_argument("target", nargs="?", default="", help="a product query, or the id of an existing Product Hunt session")
+    p.add_argument("--domain", choices=["auto", "local_physical", "ecommerce", "hybrid"], help="physical local goods, online ecommerce, or both")
+    p.add_argument("--results-per-query", type=int)
+    p.add_argument("--strong-model", help="provider/model, see ./storm models")
+    p.add_argument("--fast-model", help="provider/model, see ./storm models")
+    p.add_argument("--search", help="search provider: keenable or searxng, see ./storm models")
+    p.add_argument("--out", help="also export results to a file (.ods, .html, or .md) after the initial hunt")
+    p.add_argument("--once", action="store_true", help="exit after the initial hunt instead of starting the follow-up REPL")
+    p.set_defaults(func=hunt)
+
+    p = sub.add_parser("export", help="export a Product Hunt session to .ods, .html, or .md")
+    p.add_argument("session", help="the session id (see ./storm list)")
+    p.add_argument("--format", "-f", choices=["ods", "html", "md"], help="output format (default: inferred from -o or ods)")
+    p.add_argument("--output", "-o", help="destination file path")
+    p.set_defaults(func=export_session)
 
     sub.add_parser("list", help="sessions and their status").set_defaults(func=list_sessions)
     p = sub.add_parser("publish", help="publish a session's visual version as a page on Cloudflare Pages")

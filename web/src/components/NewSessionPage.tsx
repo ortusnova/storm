@@ -40,9 +40,15 @@ const MODES: { mode: Mode; title: string; text: string; submit: string }[] = [
     text: 'STORM researches the topic from several perspectives and writes a cited, Wikipedia-style article in one go. Nothing to steer; takes a few minutes.',
     submit: 'Write article',
   },
+  {
+    mode: 'product_hunt',
+    title: 'Product Hunt',
+    text: 'Multi-turn product research for local physical goods (trailers, cars, RVs) and online marketplaces (Amazon, Newegg, eBay, AliExpress, Alibaba). Compares specs, dealers, pricing, and stock with .ods export and shareable HTML.',
+    submit: 'Start product hunt',
+  },
 ];
 
-const OUTPUTS: { style: OutputStyle; title: string; text: Record<Mode, string> }[] = [
+const OUTPUTS: { style: OutputStyle; title: string; text: Record<'costorm' | 'storm', string> }[] = [
   {
     style: 'article',
     title: 'Wikipedia-style article',
@@ -75,11 +81,15 @@ const FIELDS: Record<Mode, NumberField[]> = {
     { key: 'questions', label: 'Questions per perspective', help: 'Length of each research conversation' },
     { key: 'resultsPerQuery', label: 'Results per search', help: 'Pages read for each search query' },
   ],
+  product_hunt: [
+    { key: 'resultsPerQuery', label: 'Results per search', help: 'Pages considered per search query' },
+  ],
 };
 
 function defaultsFor(config: Config, mode: Mode): Record<string, string> {
-  const numbers = Object.fromEntries(Object.entries(config[mode]).map(([k, v]) => [k, String(v)]));
-  return { ...numbers, strongModel: config.strongModel, fastModel: config.fastModel, search: config.search };
+  const modeCfg = config[mode] ?? {};
+  const values = Object.fromEntries(Object.entries(modeCfg).map(([k, v]) => [k, String(v)]));
+  return { ...values, strongModel: config.strongModel, fastModel: config.fastModel, search: config.search };
 }
 
 export default function NewSessionPage() {
@@ -128,7 +138,11 @@ export default function NewSessionPage() {
       const sent: Record<string, unknown> = {};
       for (const f of FIELDS[mode]) if (options[f.key]?.trim()) sent[f.key] = Number(options[f.key]);
       for (const key of ['strongModel', 'fastModel', 'search']) if (options[key]) sent[key] = options[key];
-      sent.outputStyle = outputStyle;
+      if (mode === 'product_hunt') {
+        sent.domainMode = options.domainMode || 'auto';
+      } else {
+        sent.outputStyle = outputStyle;
+      }
       const session = await api.create(mode, topic, sent);
       navigate(`/s/${session.id}`);
     } catch (e) {
@@ -167,26 +181,28 @@ export default function NewSessionPage() {
         </Section>
 
         <Section title="Kind of session">
-          <Box role="radiogroup" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+          <Box role="radiogroup" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr 1fr' }, gap: 2 }}>
             {MODES.map((m) => (
               <ModeCard key={m.mode} title={m.title} text={m.text} selected={mode === m.mode} onSelect={() => setMode(m.mode)} />
             ))}
           </Box>
         </Section>
 
-        <Section title="Output style">
-          <Box role="radiogroup" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-            {OUTPUTS.map((o) => (
-              <ModeCard
-                key={o.style}
-                title={o.title}
-                text={o.text[mode]}
-                selected={outputStyle === o.style}
-                onSelect={() => setOutputStyle(o.style)}
-              />
-            ))}
-          </Box>
-        </Section>
+        {mode !== 'product_hunt' && (
+          <Section title="Output style">
+            <Box role="radiogroup" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+              {OUTPUTS.map((o) => (
+                <ModeCard
+                  key={o.style}
+                  title={o.title}
+                  text={o.text[mode]}
+                  selected={outputStyle === o.style}
+                  onSelect={() => setOutputStyle(o.style)}
+                />
+              ))}
+            </Box>
+          </Section>
+        )}
 
         <Section title="Settings">
           <Paper variant="outlined" sx={{ p: 2.5 }}>
@@ -203,17 +219,41 @@ export default function NewSessionPage() {
                   slotProps={{ htmlInput: { min: 1, max: 20 } }}
                 />
               ))}
-              {FIELDS[mode].length % 2 === 1 && <Box sx={{ display: { xs: 'none', sm: 'block' } }} />}
+              {mode === 'product_hunt' ? (
+                <FormControl size="small">
+                  <InputLabel id="domain-mode-label">Product domain</InputLabel>
+                  <Select
+                    labelId="domain-mode-label"
+                    label="Product domain"
+                    value={options.domainMode || 'auto'}
+                    onChange={(e) => setOptions({ ...options, domainMode: e.target.value })}
+                  >
+                    <MenuItem value="auto">Auto-detect from prompt</MenuItem>
+                    <MenuItem value="local_physical">Local / physical goods (dealers, radius)</MenuItem>
+                    <MenuItem value="ecommerce">Online e-commerce (Amazon, Newegg, eBay, AliExpress, Alibaba)</MenuItem>
+                    <MenuItem value="hybrid">Hybrid (local dealers + online marketplaces)</MenuItem>
+                  </Select>
+                  <FormHelperText>Shapes dealer geo-filtering vs. landed shipping &amp; MOQ extraction</FormHelperText>
+                </FormControl>
+              ) : (
+                FIELDS[mode].length % 2 === 1 && <Box sx={{ display: { xs: 'none', sm: 'block' } }} />
+              )}
               <ModelSelect
                 label="Strong model"
-                help="Answers, writing, outlines"
+                help={mode === 'product_hunt' ? 'Planning, follow-up routing, synthesis' : 'Answers, writing, outlines'}
                 value={options.strongModel ?? ''}
                 providers={providers}
                 onChange={(v) => setOptions({ ...options, strongModel: v })}
               />
               <ModelSelect
                 label="Fast model"
-                help={mode === 'storm' ? 'Research conversations' : 'Turn-taking, mind map'}
+                help={
+                  mode === 'storm'
+                    ? 'Research conversations'
+                    : mode === 'product_hunt'
+                      ? 'Per-page spec & listing extraction'
+                      : 'Turn-taking, mind map'
+                }
                 value={options.fastModel ?? ''}
                 providers={providers}
                 onChange={(v) => setOptions({ ...options, fastModel: v })}

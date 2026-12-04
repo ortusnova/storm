@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initialState, nodesCiting, reduce, sourcesUnder } from './reducer.ts';
-import type { CoStormSnapshot, Publication, StormSnapshot, Turn, Visual } from './types.ts';
+import type { CoStormSnapshot, ProductHuntSnapshot, Publication, StormSnapshot, Turn, Visual } from './types.ts';
 
 const base = {
   id: 's',
@@ -178,4 +178,93 @@ test('search warnings show while the job runs and stay after it', () => {
     data: { status: 'idle', error: null, warning: '2 of 3 searches found nothing.', job: null },
   });
   assert.equal(state.snapshot.warning, '2 of 3 searches found nothing.');
+});
+
+test('Product Hunt: turns, structured hunt.data, and publication update state', () => {
+  const ph: ProductHuntSnapshot = {
+    ...base,
+    id: 'ph-1',
+    mode: 'product_hunt',
+    topic: '6x12 aluminum trailers',
+    status: 'running',
+    job: { id: 'j1', op: 'hunt' },
+    seq: 1,
+    domainMode: 'auto',
+    spec: null,
+    turns: [],
+    products: [],
+    vendors: [],
+    listings: [],
+    sources: {},
+    report: null,
+  };
+  let state = initialState(ph);
+  state = reduce(state, {
+    seq: 2,
+    type: 'turn',
+    data: {
+      index: 0,
+      role: 'Product Hunt',
+      roleDescription: '',
+      kind: 'Research Report',
+      speaker: 'expert',
+      phase: 'discussion',
+      markdown: '# Comparison [1]',
+      citations: [1],
+      queries: ['aluma 6x12'],
+      retrieved: 0,
+    },
+  });
+  state = reduce(state, {
+    seq: 3,
+    type: 'hunt.data',
+    data: {
+      spec: {
+        domainMode: 'local_physical',
+        category: 'trailer',
+        constraints: {},
+        specColumns: ['GVWR'],
+        geoAnchor: 'Colorado',
+        geoLat: 39.0,
+        geoLng: -105.3,
+        radiusMiles: 500,
+      },
+      products: [
+        {
+          id: 1,
+          brand: 'Aluma',
+          modelName: 'AE612SA',
+          modelNumber: null,
+          mpn: null,
+          upcEan: null,
+          category: 'trailer',
+          msrp: 8200,
+          currency: 'USD',
+          specs: {},
+          specUrl: null,
+          summary: null,
+        },
+      ],
+      vendors: [],
+      listings: [],
+      report: { markdown: '# Comparison [1]', atTurn: 1, created: '2026-12-03T00:00:00Z', publication: null },
+    },
+  });
+  const pub: Publication = {
+    url: 'https://storm-shares.pages.dev/r/abc/',
+    title: 'Trailers',
+    showQuestion: false,
+    published: '2026-12-03T00:00:00Z',
+    updated: '2026-12-03T00:00:00Z',
+    outdated: false,
+  };
+  state = reduce(state, { seq: 4, type: 'publication', data: pub });
+  assert.equal(state.snapshot.mode, 'product_hunt');
+  if (state.snapshot.mode === 'product_hunt') {
+    assert.equal(state.snapshot.turns.length, 1);
+    assert.equal(state.snapshot.products.length, 1);
+    assert.equal(state.snapshot.hasReport, true);
+    assert.equal(state.snapshot.published, true);
+    assert.equal(state.snapshot.report?.publication?.url, pub.url);
+  }
 });

@@ -47,7 +47,7 @@ def test_provider_endpoints(client):
     config = client.get("/api/config").json()
     assert config["strongModel"] == "anthropic-subscription/claude-sonnet-5-5"
     health = client.get("/api/health").json()
-    assert {p["id"] for p in health["providers"]} == {"anthropic-subscription", "anthropic-api", "openai"}
+    assert {"anthropic-subscription", "anthropic-api", "openai", "agy-acp"}.issubset({p["id"] for p in health["providers"]})
 
 
 def test_sessions_record_the_provider_and_refuse_unusable_models(client):

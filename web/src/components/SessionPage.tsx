@@ -17,6 +17,7 @@ import type { Snapshot, Usage } from '../../shared/types.ts';
 import { api, useAction, useSession } from '../api.ts';
 import { navigate } from '../route.ts';
 import ArticleSession from './ArticleSession.tsx';
+import ProductHuntSession from './ProductHuntSession.tsx';
 import RoundTable from './RoundTable.tsx';
 import { SidebarButton } from './AppShell.tsx';
 import StatusChip, { ModeChip } from './StatusChip.tsx';
@@ -69,6 +70,8 @@ export default function SessionPage({ id }: { id: string }) {
       <Box sx={{ flex: 1, minHeight: 0 }}>
         {snap.mode === 'costorm' ? (
           <RoundTable snapshot={snap} progress={state.progress} />
+        ) : snap.mode === 'product_hunt' ? (
+          <ProductHuntSession snapshot={snap} progress={state.progress} />
         ) : (
           <ArticleSession snapshot={snap} progress={state.progress} />
         )}

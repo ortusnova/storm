@@ -162,6 +162,9 @@ export const api = {
 };
 
 export const reportUrl = (id: string) => `/api/sessions/${id}/report.md`;
+export const odsExportUrl = (id: string) => `/api/sessions/${id}/export.ods`;
+export const htmlExportUrl = (id: string, download = false) =>
+  `/api/sessions/${id}/export.html${download ? '?download=true' : ''}`;
 
 const SESSION_EVENTS = [
   'status',
@@ -181,6 +184,7 @@ const SESSION_EVENTS = [
   'storm.research',
   'storm.outline',
   'storm.article',
+  'hunt.data',
   'visual',
   'publication',
 ];
