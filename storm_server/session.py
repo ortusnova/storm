@@ -51,6 +51,8 @@ class Session:
         self.database = manager.database
         self.id = sid
         self.bus = EventBus(manager.loop)
+        if getattr(manager, "_closing", False):
+            self.bus.close()
         #: The running job, as the frontends see it; None when idle.
         self.job: Optional[dict] = None
         self.live_status: Optional[str] = None

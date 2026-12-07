@@ -56,3 +56,36 @@ def test_events_from_worker_threads_arrive_in_order():
     events = run(go())
     assert [e["data"] for e in events] == list(range(50))
     assert [e["seq"] for e in events] == list(range(1, 51))
+
+
+def test_close_ends_active_streams_cleanly():
+    async def go():
+        bus = EventBus(asyncio.get_running_loop())
+        seen = []
+
+        async def consume():
+            async for event in bus.stream(None):
+                seen.append(event)
+
+        task = asyncio.create_task(consume())
+        await asyncio.sleep(0)
+        bus.publish("ping", 1)
+        await asyncio.sleep(0)
+        bus.close()
+        bus.publish("after_close", 2)
+        await task
+        return seen, bus
+
+    seen, bus = run(go())
+    assert [e["data"] for e in seen] == [1]
+    assert bus.closed
+    assert not bus.subscribers
+
+
+def test_stream_on_closed_bus_returns_immediately():
+    async def go():
+        bus = EventBus(asyncio.get_running_loop())
+        bus.close()
+        return [e async for e in bus.stream(None)]
+
+    assert run(go()) == []

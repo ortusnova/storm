@@ -280,3 +280,92 @@ def test_terminal_client_article(server, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "Perspectives: Basic fact writer; Historian" in out
     assert "Article: " in out and "report.md" in out
+
+
+def test_serve_ctrl_c_closes_open_event_streams_cleanly(tmp_path):
+    """SIGINT with open SSE streams exits promptly without CancelledError tracebacks."""
+    import os
+    import signal
+    import socket
+    import subprocess
+    import sys
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+
+    env = {
+        **os.environ,
+        "STORM_PORT": str(port),
+        "STORM_DB": str(tmp_path / "storm.db"),
+        "STORM_LOG_DIR": str(tmp_path / "log"),
+        "XDG_DATA_HOME": str(tmp_path / "data"),
+        "XDG_STATE_HOME": str(tmp_path / "state"),
+    }
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "storm_server", "serve", "--no-searxng", "--no-web"],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    streams = []
+    try:
+        base = f"http://127.0.0.1:{port}"
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                out, err = proc.communicate()
+                raise AssertionError(f"server exited early ({proc.returncode}):\n{out}\n{err}")
+            try:
+                if requests.get(f"{base}/api/config", timeout=1).status_code == 200:
+                    break
+            except requests.RequestException:
+                time.sleep(0.1)
+        else:
+            raise AssertionError("server did not start in time")
+
+        # Hold two live SSE streams open (just like the web UI does).
+        for _ in range(2):
+            r = requests.get(f"{base}/api/events", stream=True, timeout=5)
+            assert r.status_code == 200
+            first_line = next(r.iter_lines(decode_unicode=True))
+            assert first_line.startswith("retry:")
+            streams.append(r)
+
+        started = time.monotonic()
+        proc.send_signal(signal.SIGINT)
+
+        # Both SSE streams should close immediately on SIGINT instead of waiting for timeout_graceful_shutdown.
+        for r in streams:
+            list(r.iter_lines(decode_unicode=True))
+            r.close()
+        streams.clear()
+        stream_elapsed = time.monotonic() - started
+
+        # Server should finish shutdown and print "Stopped." promptly (well under the 2s graceful timeout).
+        out_lines = []
+        stopped_elapsed = None
+        for line in proc.stdout:
+            out_lines.append(line)
+            if "Stopped." in line:
+                stopped_elapsed = time.monotonic() - started
+                break
+        out = "".join(out_lines) + proc.stdout.read()
+        err = proc.stderr.read()
+        proc.wait(timeout=10)
+
+        assert proc.returncode == 0, f"stdout:\n{out}\nstderr:\n{err}"
+        assert stream_elapsed < 1.0, f"SSE streams took {stream_elapsed:.2f}s to close\n{err}"
+        assert stopped_elapsed is not None and stopped_elapsed < 1.5, (
+            f"shutdown took {stopped_elapsed}s, likely hit timeout_graceful_shutdown\nstdout:\n{out}\nstderr:\n{err}"
+        )
+        assert "CancelledError" not in err
+        assert "timeout graceful shutdown exceeded" not in err
+        assert "Exception in ASGI application" not in err
+    finally:
+        for r in streams:
+            r.close()
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()

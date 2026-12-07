@@ -693,6 +693,7 @@ def serve(args):
         signal.signal(sig, lambda *_: sys.exit(0))
 
     vite = None
+    stopping = threading.Event()
     try:
         if not args.no_searxng:
             ensure_searxng()
@@ -701,8 +702,10 @@ def serve(args):
         print("Starting STORM (loading the models takes a few seconds, up to a minute the first time)…", flush=True)
 
         def announce():
-            while not server_up():
-                time.sleep(0.5)
+            while not stopping.is_set() and not server_up():
+                stopping.wait(0.5)
+            if stopping.is_set():
+                return
             print(f"STORM is ready on http://{HOST}:{PORT}", flush=True)
             if vite:
                 print("The web UI with hot reload is on http://localhost:5174", flush=True)
@@ -716,7 +719,7 @@ def serve(args):
             reload=args.dev,
             reload_dirs=[str(ROOT / "storm_server")] if args.dev else None,
             log_level="warning",
-            # Open event streams never end by themselves; don't wait on them to stop.
+            # Open event streams close on shutdown; this only bounds genuinely stuck requests.
             timeout_graceful_shutdown=2,
         )
     except KeyboardInterrupt:
@@ -724,6 +727,9 @@ def serve(args):
     finally:
         # A second Ctrl+C must not leave a server behind half-stopped.
         signal.signal(signal.SIGINT, signal.SIG_IGN)
+        stopping.set()
+        if sys.stdout.isatty():
+            print(flush=True)
         if vite:
             stop_group(vite, "the web UI")
         if not args.no_searxng:

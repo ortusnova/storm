@@ -3,6 +3,8 @@
 import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
+import signal
+import threading
 from typing import Optional
 
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -85,8 +87,34 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         loop = asyncio.get_running_loop()
-        app.state.manager = (manager_factory or SessionManager)(settings, loop)
-        yield
+        mgr = (manager_factory or SessionManager)(settings, loop)
+        app.state.manager = mgr
+
+        # Uvicorn waits for open HTTP connections (including SSE streams) to end
+        # before running lifespan shutdown. Closing event streams as soon as a
+        # shutdown signal arrives lets Ctrl+C and dev reloads exit cleanly
+        # instead of hitting timeout_graceful_shutdown with CancelledError logs.
+        previous = {}
+        installed = {}
+        if threading.current_thread() is threading.main_thread():
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                prev = signal.getsignal(sig)
+                if callable(prev):
+
+                    def _on_signal(signum, frame, _prev=prev):
+                        mgr.close()
+                        _prev(signum, frame)
+
+                    signal.signal(sig, _on_signal)
+                    previous[sig] = prev
+                    installed[sig] = _on_signal
+        try:
+            yield
+        finally:
+            mgr.close()
+            for sig, prev in previous.items():
+                if signal.getsignal(sig) is installed[sig]:
+                    signal.signal(sig, prev)
 
     app = FastAPI(title="STORM", lifespan=lifespan)
 
@@ -276,6 +304,8 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
             after = int(last_event_id)
 
         async def body():
+            if bus.closed:
+                return
             # Sent at once so the browser sees the stream open even when nothing happens.
             yield "retry: 2000\n: connected\n\n"
             async for event in bus.stream(after):

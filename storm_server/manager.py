@@ -46,6 +46,7 @@ class SessionManager:
         self.sessions: dict[str, Session] = {}
         self.publisher = Publisher(self.database)
         self.bus = EventBus(loop)
+        self._closing = False
         if max_parallel is None:
             env = os.getenv("STORM_MAX_PARALLEL_SESSIONS")
             max_parallel = int(env) if env else None
@@ -56,6 +57,24 @@ class SessionManager:
             imported = import_legacy_sessions(self.database, settings.legacy_sessions_dir)
             if imported:
                 log.warning("Imported %d session folders into %s", imported, self.database.path)
+
+    def close(self) -> None:
+        """Close all open event streams and ask active jobs to stop. Safe from any thread or signal handler."""
+        if self._closing:
+            return
+        self._closing = True
+        self.bus.close()
+        if not self.loop.is_closed():
+            try:
+                self.loop.call_soon_threadsafe(self._close_sessions)
+            except RuntimeError:
+                pass
+
+    def _close_sessions(self) -> None:
+        for session in list(self.sessions.values()):
+            session.bus.close()
+            if session.job is not None:
+                session.stop_requested.set()
 
     # -- parallel limit ---------------------------------------------------
 
