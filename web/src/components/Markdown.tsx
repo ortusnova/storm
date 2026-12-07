@@ -36,7 +36,7 @@ export default function Markdown({
   onShowSource?: (id: number) => void;
   anchors?: boolean;
 }) {
-  const withLinks = text.replace(CITE, (_, n: string) => `[${n}](#cite-${n})`);
+  const withLinks = text.replace(/<br\s*\/?>/gi, '  \n').replace(CITE, (_, n: string) => `[${n}](#cite-${n})`);
   const heading =
     (Tag: 'h1' | 'h2' | 'h3' | 'h4') =>
     ({ children }: { children?: ReactNode }) => <Tag id={anchors ? slug(textOf(children)) : undefined}>{children}</Tag>;

@@ -5,6 +5,8 @@ import type {
   Health,
   Job,
   Mode,
+  PhProduct,
+  ProductStatus,
   Provider,
   PublishingStatus,
   SearchProviderInfo,
@@ -137,6 +139,14 @@ export const api = {
   remove: (id: string) => request<void>('DELETE', `/sessions/${id}`),
   step: (id: string) => request<Job>('POST', `/sessions/${id}/step`),
   message: (id: string, text: string) => request<Job>('POST', `/sessions/${id}/messages`, { text }),
+  updateProduct: (id: string, productId: number, patch: { status?: ProductStatus; userNotes?: string | null }) =>
+    request<PhProduct>('PATCH', `/sessions/${id}/products/${productId}`, patch),
+  sourceShortlist: (
+    id: string,
+    body?: { productIds?: number[]; refresh?: boolean; geoAnchor?: string | null; radiusMiles?: number | null },
+  ) => request<Job>('POST', `/sessions/${id}/source`, body ?? {}),
+  enrichSpecs: (id: string, body?: { productIds?: number[]; targetCoverage?: number }) =>
+    request<Job>('POST', `/sessions/${id}/enrich`, body ?? {}),
   autoplay: (id: string, turns: number) => request<Job>('POST', `/sessions/${id}/autoplay`, { turns }),
   report: (id: string) => request<Job>('POST', `/sessions/${id}/report`),
   resume: (id: string) => request<Job>('POST', `/sessions/${id}/resume`),

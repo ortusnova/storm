@@ -1,6 +1,7 @@
-"""SQLite persistence, entity resolution/merging, and snapshot serialization for Product Hunt."""
+"""SQLite persistence, entity resolution/merging, shortlist mutations, and snapshot serialization for Product Hunt."""
 
-from typing import Dict, List, Optional, Tuple
+import re
+from typing import Dict, Iterable, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from rapidfuzz import fuzz
@@ -27,9 +28,107 @@ from ..store.models import (
 )
 from .models import ExtractedListing, ExtractedProduct, ExtractedVendor
 
+VALID_STATUSES = ("candidate", "shortlisted", "eliminated")
+STATUS_ORDER = {"shortlisted": 0, "candidate": 1, "eliminated": 2}
+_UNSET = object()
+_EMPTY_SPEC_VALUES = {"", "—", "-", "–", "n/a", "na", "none", "tbd", "unknown", "?", "not specified", "not listed"}
+
+
+def is_meaningful_spec_value(value: object) -> bool:
+    if value is None:
+        return False
+    text = " ".join(str(value).split()).strip()
+    return text.lower() not in _EMPTY_SPEC_VALUES
+
+
+_KEY_ABBREV = {
+    "seq": "sequential",
+    "rand": "random",
+    "rnd": "random",
+    "temp": "temperature",
+    "temps": "temperature",
+    "cap": "capacity",
+    "max": "maximum",
+    "min": "minimum",
+    "avg": "average",
+    "wt": "weight",
+    "dim": "dimensions",
+    "dims": "dimensions",
+}
+
+
+def _norm_spec_key(key: str) -> str:
+    tokens = re.sub(r"[^a-z0-9]+", " ", key.lower()).split()
+    return " ".join(_KEY_ABBREV.get(t, t) for t in tokens)
+
+
+def normalize_spec_dict(raw_specs: Optional[dict], spec_columns: Optional[Iterable[str]] = None) -> dict:
+    """Drop placeholder/TBD values and fold near-duplicate keys onto canonical `spec_columns` names."""
+    if not raw_specs:
+        return {}
+    canon_cols = [c for c in (spec_columns or []) if c]
+    canon_by_low = {c.lower(): c for c in canon_cols}
+    canon_by_norm = {_norm_spec_key(c): c for c in canon_cols}
+    out: dict = {}
+    for k, v in raw_specs.items():
+        if not is_meaningful_spec_value(v):
+            continue
+        key_clean = " ".join(str(k or "").split()).strip()
+        if not key_clean:
+            continue
+        val_clean = " ".join(str(v).replace("<br>", " / ").replace("<br/>", " / ").replace("<br />", " / ").split()).strip()
+        key_norm = _norm_spec_key(key_clean)
+        target_key = canon_by_low.get(key_clean.lower()) or canon_by_norm.get(key_norm)
+        if target_key is None and canon_cols and key_norm:
+            best_col, best_score = None, 0.0
+            for col in canon_cols:
+                score = fuzz.token_set_ratio(key_norm, _norm_spec_key(col))
+                if score > best_score:
+                    best_col, best_score = col, score
+            if best_col is not None and best_score >= 82:
+                target_key = best_col
+        out[target_key or key_clean] = val_clean
+    return out
+
+
+def compute_spec_coverage(products: List[PhProduct], spec_columns: List[str]) -> Tuple[int, int, float]:
+    """Return (filled_cells, total_cells, ratio) across the given products and canonical spec_columns."""
+    if not products or not spec_columns:
+        return 0, 0, 1.0
+    total = len(products) * len(spec_columns)
+    filled = 0
+    for p in products:
+        specs = p.specs or {}
+        for col in spec_columns:
+            if is_meaningful_spec_value(specs.get(col)):
+                filled += 1
+    return filled, total, (filled / total) if total else 1.0
+
+
+def missing_spec_columns(product: PhProduct, spec_columns: List[str]) -> List[str]:
+    specs = product.specs or {}
+    return [col for col in spec_columns if not is_meaningful_spec_value(specs.get(col))]
+
 
 def _clean_key(s: Optional[str]) -> str:
     return " ".join((s or "").lower().split())
+
+
+def _merge_str_list(existing: Optional[list], incoming: Optional[Iterable[str]], limit: int = 8) -> List[str]:
+    out: List[str] = []
+    seen = set()
+    for item in list(existing or []) + list(incoming or []):
+        text = " ".join(str(item or "").split()).strip()
+        if not text:
+            continue
+        key = text.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(text)
+        if len(out) >= limit:
+            break
+    return out
 
 
 def ensure_conversation_thread(db: Db, session_id: str) -> Thread:
@@ -86,6 +185,7 @@ def save_spec(
     session_id: str,
     *,
     turn_position: int,
+    stage: str = "discover",
     domain_mode: str,
     category: str,
     constraints: dict,
@@ -98,6 +198,7 @@ def save_spec(
     row = PhSpec(
         session_id=session_id,
         turn_position=turn_position,
+        stage=stage if stage in ("discover", "source") else "discover",
         domain_mode=domain_mode,
         category=category,
         constraints=constraints or {},
@@ -130,7 +231,12 @@ def upsert_vendor(
         if _clean_key(row.name) == name_key and (not state_key or not row.state or _clean_key(row.state) == state_key):
             match = row
             break
-        if host_key and row.website and urlparse(row.website).netloc.lower().replace("www.", "") == host_key and vendor.vendor_type != "local_dealer":
+        if (
+            host_key
+            and row.website
+            and urlparse(row.website).netloc.lower().replace("www.", "") == host_key
+            and vendor.vendor_type != "local_dealer"
+        ):
             match = row
             break
 
@@ -180,12 +286,15 @@ def upsert_product(
     product: ExtractedProduct,
     *,
     category: str = "",
+    initial_status: str = "candidate",
+    spec_columns: Optional[List[str]] = None,
 ) -> PhProduct:
     existing = list(db.scalars(select(PhProduct).where(PhProduct.session_id == session_id)))
     page_id = None
     if product.source_url:
         page_id = page_row(db, product.source_url, f"{product.brand} {product.model_name}".strip()).id
 
+    norm_specs = normalize_spec_dict(product.specs, spec_columns)
     match: Optional[PhProduct] = None
     target_mpn = _clean_key(product.mpn or product.model_number)
     target_upc = _clean_key(product.upc_ean)
@@ -203,6 +312,8 @@ def upsert_product(
             match = row
             break
 
+    status_val = initial_status if initial_status in VALID_STATUSES else "candidate"
+
     if match is None:
         match = PhProduct(
             session_id=session_id,
@@ -214,20 +325,27 @@ def upsert_product(
             category=product.category or category,
             msrp=product.msrp,
             currency=product.currency or "USD",
-            specs=dict(product.specs or {}),
+            specs=norm_specs,
             spec_page_id=page_id,
             summary=product.summary,
+            status=status_val,
+            pros=_merge_str_list([], product.pros),
+            cons=_merge_str_list([], product.cons),
         )
         db.add(match)
         db.flush()
         return match
 
-    # Merge specs & fill missing identifiers.
+    # Merge specs, pros/cons & fill missing identifiers without clobbering user status/notes.
     merged = dict(match.specs or {})
-    for k, v in (product.specs or {}).items():
-        if v not in (None, "") and (k not in merged or merged[k] in (None, "")):
+    for k, v in norm_specs.items():
+        if is_meaningful_spec_value(v) and not is_meaningful_spec_value(merged.get(k)):
             merged[k] = v
     match.specs = merged
+    if product.pros:
+        match.pros = _merge_str_list(match.pros, product.pros)
+    if product.cons:
+        match.cons = _merge_str_list(match.cons, product.cons)
     if product.brand and not match.brand:
         match.brand = product.brand.strip()
     if product.model_number and not match.model_number:
@@ -246,11 +364,125 @@ def upsert_product(
     return match
 
 
+def enrich_product_in_place(
+    db: Db,
+    session_id: str,
+    product_id: int,
+    *,
+    specs: Optional[dict] = None,
+    spec_columns: Optional[List[str]] = None,
+    msrp: Optional[float] = None,
+    currency: Optional[str] = None,
+    model_number: Optional[str] = None,
+    mpn: Optional[str] = None,
+    upc_ean: Optional[str] = None,
+    pros: Optional[Iterable[str]] = None,
+    cons: Optional[Iterable[str]] = None,
+    summary: Optional[str] = None,
+    source_url: Optional[str] = None,
+) -> int:
+    """Merge newly extracted specs/metadata directly into an existing product; returns count of newly filled spec cells."""
+    row = db.scalar(select(PhProduct).where(PhProduct.session_id == session_id, PhProduct.id == product_id))
+    if row is None:
+        return 0
+    norm_specs = normalize_spec_dict(specs, spec_columns)
+    merged = dict(row.specs or {})
+    newly_filled = 0
+    canon_set = set(spec_columns or [])
+    for k, v in norm_specs.items():
+        if is_meaningful_spec_value(v) and not is_meaningful_spec_value(merged.get(k)):
+            merged[k] = v
+            if not canon_set or k in canon_set:
+                newly_filled += 1
+    row.specs = merged
+    if pros:
+        row.pros = _merge_str_list(row.pros, pros)
+    if cons:
+        row.cons = _merge_str_list(row.cons, cons)
+    if msrp is not None and row.msrp is None:
+        row.msrp = msrp
+        if currency:
+            row.currency = currency
+    if model_number and not row.model_number:
+        row.model_number = model_number
+    if mpn and not row.mpn:
+        row.mpn = mpn
+    if upc_ean and not row.upc_ean:
+        row.upc_ean = upc_ean
+    if summary and not row.summary:
+        row.summary = summary
+    if source_url and not row.spec_page_id:
+        row.spec_page_id = page_row(db, source_url, f"{row.brand} {row.model_name}".strip()).id
+    db.flush()
+    return newly_filled
+
+
+def update_product(
+    db: Db,
+    session_id: str,
+    product_id: int,
+    *,
+    status: object = _UNSET,
+    user_notes: object = _UNSET,
+    mark_sourced: bool = False,
+) -> Optional[PhProduct]:
+    row = db.scalar(
+        select(PhProduct)
+        .where(PhProduct.session_id == session_id, PhProduct.id == product_id)
+        .options(selectinload(PhProduct.spec_page), selectinload(PhProduct.listings))
+    )
+    if row is None:
+        return None
+    if status is not _UNSET:
+        if status not in VALID_STATUSES:
+            raise ValueError(f"Invalid product status {status!r}; expected one of {', '.join(VALID_STATUSES)}.")
+        row.status = str(status)
+    if user_notes is not _UNSET:
+        cleaned = (str(user_notes).strip() if user_notes is not None else "")
+        row.user_notes = cleaned or None
+    if mark_sourced:
+        row.sourced_at = now()
+    db.flush()
+    return row
+
+
+def apply_product_mutations(
+    db: Db,
+    session_id: str,
+    *,
+    shortlist_ids: Iterable[int] = (),
+    eliminate_ids: Iterable[int] = (),
+    restore_ids: Iterable[int] = (),
+) -> int:
+    """Apply chat-driven shortlist/eliminate/restore mutations to existing products in this session."""
+    by_id = {
+        p.id: p for p in db.scalars(select(PhProduct).where(PhProduct.session_id == session_id))
+    }
+    changed = 0
+    for pid in shortlist_ids:
+        if pid in by_id and by_id[pid].status != "shortlisted":
+            by_id[pid].status = "shortlisted"
+            changed += 1
+    for pid in eliminate_ids:
+        if pid in by_id and by_id[pid].status != "eliminated":
+            by_id[pid].status = "eliminated"
+            changed += 1
+    for pid in restore_ids:
+        if pid in by_id and by_id[pid].status != "candidate":
+            by_id[pid].status = "candidate"
+            changed += 1
+    if changed:
+        db.flush()
+    return changed
+
+
 def match_listing_to_product(
     listing: ExtractedListing,
     products: List[PhProduct],
+    *,
+    preferred_product_id: Optional[int] = None,
 ) -> Optional[PhProduct]:
-    """Match a listing back to a canonical product via SKU/MPN or fuzzy token similarity."""
+    """Match a listing back to a canonical product via SKU/MPN, fuzzy token similarity, or target-product hint."""
     if not products:
         return None
     sku = _clean_key(listing.vin_or_sku)
@@ -261,16 +493,26 @@ def match_listing_to_product(
 
     needle = _clean_key(f"{listing.brand or ''} {listing.model_hint or ''} {listing.raw_title}")
     best: Tuple[float, Optional[PhProduct]] = (0.0, None)
+    preferred: Optional[PhProduct] = None
     for p in products:
+        if preferred_product_id is not None and p.id == preferred_product_id:
+            preferred = p
         cand = _clean_key(f"{p.brand} {p.model_name} {p.model_number or ''} {p.mpn or ''}")
         if not cand:
             continue
         score = fuzz.token_set_ratio(needle, cand)
         if listing.brand and p.brand and _clean_key(listing.brand) == _clean_key(p.brand):
             score += 6
+        if preferred_product_id is not None and p.id == preferred_product_id:
+            score += 10
         if score > best[0]:
             best = (score, p)
-    return best[1] if best[0] >= 74 else None
+    if best[0] >= 74:
+        return best[1]
+    # If this page was fetched specifically for a shortlisted product and the listing has at least partial overlap, link it.
+    if preferred is not None and best[1] is preferred and best[0] >= 52:
+        return preferred
+    return None
 
 
 def upsert_listing(
@@ -422,7 +664,13 @@ def product_hunt_sources(db: Db, session_id: str) -> Dict[int, dict]:
     return read.round_table_sources(db, session_id)
 
 
-def serialize_product(p: PhProduct) -> dict:
+def serialize_product(p: PhProduct, *, listings: Optional[List[PhListing]] = None) -> dict:
+    linked = listings if listings is not None else (list(p.listings) if "listings" in p.__dict__ else [])
+    priced = [
+        l.landed_price if l.landed_price is not None else l.listed_price
+        for l in linked
+        if (l.landed_price is not None or l.listed_price is not None)
+    ]
     return {
         "id": p.id,
         "brand": p.brand,
@@ -436,6 +684,13 @@ def serialize_product(p: PhProduct) -> dict:
         "specs": p.specs or {},
         "specUrl": p.spec_page.url if p.spec_page else None,
         "summary": p.summary,
+        "status": p.status or "candidate",
+        "userNotes": p.user_notes,
+        "pros": list(p.pros or []),
+        "cons": list(p.cons or []),
+        "sourcedAt": p.sourced_at,
+        "listingCount": len(linked),
+        "bestPrice": min(priced) if priced else None,
     }
 
 
@@ -488,6 +743,7 @@ def serialize_spec(s: Optional[PhSpec]) -> Optional[dict]:
     if s is None:
         return None
     return {
+        "stage": s.stage or "discover",
         "domainMode": s.domain_mode,
         "category": s.category,
         "constraints": s.constraints or {},
@@ -512,10 +768,11 @@ def hunt_snapshot(db: Db, row: ResearchSession) -> dict:
         db.scalars(
             select(PhProduct)
             .where(PhProduct.session_id == row.id)
-            .options(selectinload(PhProduct.spec_page))
+            .options(selectinload(PhProduct.spec_page), selectinload(PhProduct.listings))
             .order_by(PhProduct.brand, PhProduct.model_name)
         )
     )
+    products.sort(key=lambda p: (STATUS_ORDER.get(p.status or "candidate", 1), (p.brand or "").lower(), p.model_name.lower()))
     vendors = list(
         db.scalars(select(PhVendor).where(PhVendor.session_id == row.id).order_by(PhVendor.name))
     )

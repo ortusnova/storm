@@ -115,14 +115,17 @@ def render_ods(snapshot: dict) -> bytes:
     # ------------------------------------------------------------------ Sheet 1: Summary
     t_sum = Table(name="Summary")
     _add_header_row(t_sum, ["Field", "Value"], ["ColMed", "ColWide"])
+    shortlisted_count = sum(1 for p in products if p.get("status") == "shortlisted")
     summary_rows = [
         ("Query", snapshot.get("topic") or ""),
+        ("Stage", "Stage 2: Purchase Sourcing" if spec.get("stage") == "source" else "Stage 1: Discovery & Narrowing"),
         ("Domain Mode", spec.get("domainMode") or snapshot.get("domainMode") or "auto"),
         ("Category", spec.get("category") or ""),
         ("Location Anchor", spec.get("geoAnchor") or "None (online / global)"),
         ("Search Radius (mi)", spec.get("radiusMiles") if spec.get("radiusMiles") is not None else ""),
         ("Constraints", json.dumps(spec.get("constraints") or {}, ensure_ascii=False) if spec.get("constraints") else ""),
-        ("Canonical Products", len(products)),
+        ("Shortlisted Products", shortlisted_count),
+        ("Total Products", len(products)),
         ("Listings Found", len(listings)),
         ("Vendors Found", len(vendors)),
         ("Report Updated", report.get("created") or snapshot.get("updated") or ""),
@@ -149,13 +152,39 @@ def render_ods(snapshot: dict) -> bytes:
             if k not in spec_cols:
                 spec_cols.append(k)
 
-    spec_headers = ["Brand", "Model", "Model # / MPN", "MSRP", *spec_cols, "Summary", "Spec Link"]
-    spec_col_styles = ["ColMed", "ColWide", "ColMed", "ColNarrow", *["ColMed" for _ in spec_cols], "ColWide", "ColWide"]
+    spec_headers = [
+        "Status",
+        "Brand",
+        "Model",
+        "Model # / MPN",
+        "MSRP",
+        *spec_cols,
+        "Pros",
+        "Cons",
+        "Your Notes",
+        "Summary",
+        "Spec Link",
+    ]
+    spec_col_styles = [
+        "ColNarrow",
+        "ColMed",
+        "ColWide",
+        "ColMed",
+        "ColNarrow",
+        *["ColMed" for _ in spec_cols],
+        "ColWide",
+        "ColWide",
+        "ColWide",
+        "ColWide",
+        "ColWide",
+    ]
     _add_header_row(t_specs, spec_headers, spec_col_styles)
 
+    status_labels = {"shortlisted": "Shortlisted", "candidate": "Candidate", "eliminated": "Eliminated"}
     for idx, p in enumerate(products):
         style = "AltCell" if idx % 2 else "BodyCell"
         tr = TableRow()
+        tr.addElement(_cell_text(status_labels.get(p.get("status") or "candidate", p.get("status")), style))
         tr.addElement(_cell_text(p.get("brand"), style))
         tr.addElement(_cell_text(p.get("modelName"), style))
         tr.addElement(_cell_text(p.get("mpn") or p.get("modelNumber") or p.get("upcEan"), style))
@@ -164,6 +193,9 @@ def render_ods(snapshot: dict) -> bytes:
         for col in spec_cols:
             val = p_specs.get(col)
             tr.addElement(_cell_text(val if val is not None else "", style))
+        tr.addElement(_cell_text("; ".join(p.get("pros") or []), style))
+        tr.addElement(_cell_text("; ".join(p.get("cons") or []), style))
+        tr.addElement(_cell_text(p.get("userNotes") or "", style))
         tr.addElement(_cell_text(p.get("summary"), style))
         tr.addElement(_cell_link(p.get("specUrl"), "Spec Sheet", style))
         t_specs.addElement(tr)

@@ -410,7 +410,14 @@ def chat(args):
 
 
 HUNT_HELP = """
-  <any text>               follow up: filter, compare, or expand search to new dealers/sites
+  <any text>               follow up: refine choices, compare trade-offs, or ask to source purchase options
+  /table                   show the live choices table (IDs, shortlist status, prices, notes)
+  /shortlist ID[,ID...]    add product ID(s) to your shortlist
+  /eliminate ID[,ID...]    rule out product ID(s)
+  /restore ID[,ID...]      reset product ID(s) back to candidate
+  /note ID <comment>       add or update a comment on a product (omit text to clear)
+  /enrich                  hunt missing specs/benchmarks until ~80% table coverage
+  /source [--refresh]      Stage 2: hunt purchase options, dealers & prices for your shortlist
   /export [file.ods|html|md]  export results (.ods spreadsheet by default)
   /publish                 publish the interactive HTML report to Cloudflare Pages
   /unpublish               take the published page down
@@ -420,6 +427,37 @@ HUNT_HELP = """
   /help                    this help
   /quit                    leave; the session stays on the server
 """
+
+
+def _print_choices_table(snap: dict):
+    spec = snap.get("spec") or {}
+    stage = spec.get("stage") or "discover"
+    products = snap.get("products") or []
+    print(f"\n{BOLD}Choices Table{RESET}  {DIM}stage: {stage} · {len(products)} models{RESET}")
+    if not products:
+        print("  (no products discovered yet)")
+        return
+    marks = {"shortlisted": f"{CYAN}[★]{RESET}", "candidate": "[ ]", "eliminated": f"{DIM}[×]{RESET}"}
+    for p in products:
+        st = p.get("status") or "candidate"
+        label = f"{p.get('brand', '')} {p.get('modelName', '')}".strip()
+        price = ""
+        if p.get("bestPrice") is not None:
+            price = f"  best ${p['bestPrice']:,.0f} ({p.get('listingCount', 0)} listings)"
+        elif p.get("msrp") is not None:
+            price = f"  MSRP ${p['msrp']:,.0f}"
+        note = f"  {YELLOW}Note: {p['userNotes']}{RESET}" if p.get("userNotes") else ""
+        print(f"  {marks.get(st, '[ ]')} #{p['id']:<3} {label}{DIM}{price}{RESET}{note}")
+    print()
+
+
+def _parse_ids(arg_str: str) -> list:
+    ids = []
+    for tok in arg_str.replace(",", " ").split():
+        tok = tok.lstrip("#")
+        if tok.isdigit():
+            ids.append(int(tok))
+    return ids
 
 
 def _write_export(sid: str, fmt: str, out_path: "Path | None" = None) -> Path:
@@ -444,6 +482,7 @@ def hunt(args):
         k: v
         for k, v in {
             "domainMode": args.domain,
+            "startStage": args.stage,
             "resultsPerQuery": args.results_per_query,
             "strongModel": args.strong_model,
             "fastModel": args.fast_model,
@@ -493,6 +532,38 @@ def hunt(args):
             print(web_url(snap["id"]))
         elif line == "/stop":
             print("Stopping…" if api("POST", f"/sessions/{snap['id']}/stop")["stopping"] else "Nothing to stop.")
+        elif line == "/table":
+            _print_choices_table(api("GET", f"/sessions/{snap['id']}"))
+        elif line.startswith(("/shortlist", "/eliminate", "/restore")):
+            cmd, *rest = line.split(maxsplit=1)
+            status_map = {"/shortlist": "shortlisted", "/eliminate": "eliminated", "/restore": "candidate"}
+            ids = _parse_ids(rest[0] if rest else "")
+            if not ids:
+                print(f"Usage: {cmd} ID[,ID...]  (see /table for product IDs)")
+            else:
+                for pid in ids:
+                    try:
+                        api("PATCH", f"/sessions/{snap['id']}/products/{pid}", json={"status": status_map[cmd]})
+                    except ApiError as e:
+                        print(f"{RED}#{pid}: {e}{RESET}")
+                _print_choices_table(api("GET", f"/sessions/{snap['id']}"))
+        elif line.startswith("/note"):
+            parts = line.split(maxsplit=2)
+            if len(parts) < 2 or not parts[1].lstrip("#").isdigit():
+                print("Usage: /note ID [comment text]")
+            else:
+                pid = int(parts[1].lstrip("#"))
+                note_text = parts[2].strip() if len(parts) > 2 else ""
+                try:
+                    api("PATCH", f"/sessions/{snap['id']}/products/{pid}", json={"userNotes": note_text})
+                    print(f"Updated note on #{pid}.")
+                except ApiError as e:
+                    print(f"{RED}{e}{RESET}")
+        elif line.startswith("/enrich"):
+            run_job(follower, "POST", "/enrich", json={})
+        elif line.startswith("/source"):
+            refresh = "--refresh" in line.split()
+            run_job(follower, "POST", "/source", json={"refresh": refresh})
         elif line.startswith("/export"):
             parts = line.split(maxsplit=1)
             if len(parts) == 2:
@@ -786,6 +857,7 @@ def main(argv=None):
     p = sub.add_parser("hunt", help="product research & comparison (Product Hunt)")
     p.add_argument("target", nargs="?", default="", help="a product query, or the id of an existing Product Hunt session")
     p.add_argument("--domain", choices=["auto", "local_physical", "ecommerce", "hybrid"], help="physical local goods, online ecommerce, or both")
+    p.add_argument("--stage", choices=["auto", "discover", "source"], help="start with Stage 1 discovery (default) or jump straight to Stage 2 sourcing")
     p.add_argument("--results-per-query", type=int)
     p.add_argument("--strong-model", help="provider/model, see ./storm models")
     p.add_argument("--fast-model", help="provider/model, see ./storm models")

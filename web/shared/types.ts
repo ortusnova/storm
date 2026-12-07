@@ -2,6 +2,9 @@
 
 export type Mode = 'costorm' | 'storm' | 'product_hunt';
 export type DomainMode = 'auto' | 'local_physical' | 'ecommerce' | 'hybrid';
+export type HuntStage = 'discover' | 'source';
+export type StartStage = 'auto' | HuntStage;
+export type ProductStatus = 'candidate' | 'shortlisted' | 'eliminated';
 
 /** What the finished document looks like: the cited text as written, or the same content as visuals. */
 export type OutputStyle = 'article' | 'visual';
@@ -257,6 +260,7 @@ export interface PublishingStatus {
 }
 
 export interface PhSpec {
+  stage: HuntStage;
   domainMode: DomainMode;
   category: string;
   constraints: Record<string, unknown>;
@@ -280,6 +284,13 @@ export interface PhProduct {
   specs: Record<string, unknown>;
   specUrl: string | null;
   summary: string | null;
+  status: ProductStatus;
+  userNotes: string | null;
+  pros: string[];
+  cons: string[];
+  sourcedAt: string | null;
+  listingCount: number;
+  bestPrice: number | null;
 }
 
 export interface PhVendor {
@@ -392,7 +403,7 @@ export interface Config {
   search: string;
   costorm: { experts: number; resultsPerQuery: number };
   storm: { perspectives: number; questions: number; resultsPerQuery: number };
-  product_hunt: { resultsPerQuery: number; domainMode: DomainMode };
+  product_hunt: { resultsPerQuery: number; domainMode: DomainMode; startStage?: StartStage };
 }
 
 export const ACTIVE: Status[] = ['queued', 'running', 'stopping'];

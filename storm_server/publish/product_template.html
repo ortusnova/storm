@@ -60,6 +60,9 @@
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   th, td { padding: 9px 11px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
   th { background: #f3f1eb; font-weight: 600; white-space: nowrap; position: sticky; top: 0; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { background: #e9e5dc; }
+  th .arrow { margin-left: 4px; font-size: 10px; color: var(--primary); }
   tr:last-child td { border-bottom: 0; }
   tr:hover td { background: #faf9f5; }
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -192,12 +195,16 @@
 
   function renderHeader() {
     const spec = data.spec || {};
+    const stageLabel = spec.stage === 'source' ? 'Stage 2: Purchase Sourcing' : 'Stage 1: Discovery';
+    const shortlistedCount = data.products.filter(p => p.status === 'shortlisted').length;
     const chips = [
-      '<span class="chip primary">' + esc((spec.domainMode || 'hybrid').replace('_', ' ')) + '</span>',
+      '<span class="chip primary">' + esc(stageLabel) + '</span>',
+      '<span class="chip">' + esc((spec.domainMode || 'hybrid').replace('_', ' ')) + '</span>',
+      shortlistedCount ? '<span class="chip ok">' + shortlistedCount + ' shortlisted</span>' : '',
       '<span class="chip">' + data.products.length + ' products</span>',
       '<span class="chip">' + data.listings.length + ' listings</span>',
       '<span class="chip">' + data.vendors.length + ' vendors</span>',
-    ];
+    ].filter(Boolean);
     if (spec.geoAnchor) {
       chips.push('<span class="chip">' + esc(spec.geoAnchor) + (spec.radiusMiles ? ' · ' + spec.radiusMiles + ' mi' : '') + '</span>');
     }
@@ -215,24 +222,135 @@
     return out;
   }
 
+  function statusChip(s) {
+    if (s === 'shortlisted') return '<span class="chip ok">Shortlisted</span>';
+    if (s === 'eliminated') return '<span class="chip bad">Eliminated</span>';
+    return '<span class="chip">Candidate</span>';
+  }
+
+  const EMPTY_RE = /^(?:|—|-|–|n\/a|na|none|tbd|unknown|\?)$/i;
+  const STATUS_RANK = { shortlisted: 0, candidate: 1, eliminated: 2 };
+  const specSort = { key: 'status', dir: 'asc' };
+
+  function parseMetricNumber(raw) {
+    if (raw == null) return null;
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+    const text = String(raw).trim();
+    if (!text || EMPTY_RE.test(text)) return null;
+    const m = text.match(/-?\d[\d,]*(?:\.\d+)?\s*(k|m|b)?\b/i);
+    if (!m) return null;
+    const base = Number(m[0].replace(/[kmb\s,]/gi, ''));
+    if (!Number.isFinite(base)) return null;
+    const suf = (m[1] || '').toLowerCase();
+    if (suf === 'k') return base * 1000;
+    if (suf === 'm') return base * 1000000;
+    if (suf === 'b') return base * 1000000000;
+    return base;
+  }
+
+  function compareCells(a, b, dir) {
+    const ae = a == null || EMPTY_RE.test(String(a).trim());
+    const be = b == null || EMPTY_RE.test(String(b).trim());
+    if (ae && be) return 0;
+    if (ae) return 1;
+    if (be) return -1;
+    const an = parseMetricNumber(a);
+    const bn = parseMetricNumber(b);
+    let cmp = (an !== null && bn !== null && an !== bn)
+      ? (an - bn)
+      : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+    return dir === 'asc' ? cmp : -cmp;
+  }
+
+  function sortedProducts() {
+    const list = [...data.products];
+    const key = specSort.key;
+    const dir = specSort.dir;
+    list.sort((a, b) => {
+      let cmp = 0;
+      const la = (a.brand ? a.brand + ' ' : '') + a.modelName;
+      const lb = (b.brand ? b.brand + ' ' : '') + b.modelName;
+      if (key === 'status') {
+        cmp = (STATUS_RANK[a.status] ?? 1) - (STATUS_RANK[b.status] ?? 1);
+        if (dir === 'desc') cmp = -cmp;
+      } else if (key === 'model') {
+        cmp = la.localeCompare(lb, undefined, { numeric: true, sensitivity: 'base' });
+        if (dir === 'desc') cmp = -cmp;
+      } else if (key === 'price') {
+        cmp = compareCells(a.bestPrice ?? a.msrp, b.bestPrice ?? b.msrp, dir);
+      } else if (key === 'notes') {
+        cmp = compareCells(a.userNotes, b.userNotes, dir);
+      } else if (key.startsWith('spec:')) {
+        const col = key.slice(5);
+        cmp = compareCells((a.specs || {})[col], (b.specs || {})[col], dir);
+      }
+      if (cmp !== 0) return cmp;
+      const st = (STATUS_RANK[a.status] ?? 1) - (STATUS_RANK[b.status] ?? 1);
+      if (st !== 0) return st;
+      return la.localeCompare(lb, undefined, { numeric: true, sensitivity: 'base' });
+    });
+    return list;
+  }
+
   function renderSpecsTab() {
     const spec = data.spec || {};
     const cols = [...(spec.specColumns || [])];
     data.products.forEach(p => Object.keys(p.specs || {}).forEach(k => { if (!cols.includes(k)) cols.push(k); }));
     if (!data.products.length) return '<div class="card"><p class="sub">No canonical products extracted yet.</p></div>';
-    return '<div class="card"><h2>Specification Comparison Matrix</h2><div class="table-wrap"><table><thead><tr>'
-      + '<th>Brand &amp; Model</th><th class="num">MSRP</th>'
-      + cols.map(c => '<th>' + esc(c) + '</th>').join('')
+    const th = (key, label, defDir, cls) => {
+      const active = specSort.key === key;
+      const arrow = active ? '<span class="arrow">' + (specSort.dir === 'asc' ? '▲' : '▼') + '</span>' : '';
+      return '<th class="sortable' + (cls ? ' ' + cls : '') + '" data-sort="' + esc(key) + '" data-def="' + defDir + '">' + esc(label) + arrow + '</th>';
+    };
+    const rows = sortedProducts();
+    return '<div class="card"><h2>Choices &amp; Specification Matrix</h2><div class="table-wrap"><table><thead><tr>'
+      + th('status', 'Status', 'asc', '')
+      + th('model', 'Brand & Model', 'asc', '')
+      + th('price', 'Price', 'asc', 'num')
+      + cols.map(c => th('spec:' + c, c, 'desc', '')).join('')
+      + '<th>Pros &amp; Cons</th>'
+      + th('notes', 'Notes', 'asc', '')
       + '<th>Spec Sheet</th></tr></thead><tbody>'
-      + data.products.map(p => {
+      + rows.map(p => {
         const url = safeUrl(p.specUrl);
-        return '<tr><td><strong>' + esc((p.brand ? p.brand + ' ' : '') + p.modelName) + '</strong>'
-          + (p.mpn || p.modelNumber ? '<span class="sub">' + esc(p.mpn || p.modelNumber) + '</span>' : '') + '</td>'
-          + '<td class="num">' + fmtMoney(p.msrp, p.currency) + '</td>'
-          + cols.map(c => '<td>' + esc((p.specs || {})[c] ?? '—') + '</td>').join('')
+        const pc = []
+          .concat((p.pros || []).map(x => '<span class="sub" style="color:var(--ok)">+ ' + esc(x) + '</span>'))
+          .concat((p.cons || []).map(x => '<span class="sub" style="color:var(--bad)">− ' + esc(x) + '</span>'))
+          .join('');
+        const priceHtml = p.bestPrice != null
+          ? '<strong>' + fmtMoney(p.bestPrice, p.currency) + '</strong>' + (p.msrp != null ? '<span class="sub">MSRP ' + fmtMoney(p.msrp, p.currency) + '</span>' : '')
+          : fmtMoney(p.msrp, p.currency);
+        return '<tr' + (p.status === 'eliminated' ? ' style="opacity:.55"' : '') + '><td>' + statusChip(p.status) + '</td>'
+          + '<td><strong>' + esc((p.brand ? p.brand + ' ' : '') + p.modelName) + '</strong>'
+          + (p.mpn || p.modelNumber ? '<span class="sub">' + esc(p.mpn || p.modelNumber) + '</span>' : '')
+          + (p.listingCount ? '<span class="sub">' + p.listingCount + ' offers</span>' : '') + '</td>'
+          + '<td class="num">' + priceHtml + '</td>'
+          + cols.map(c => {
+            const raw = (p.specs || {})[c];
+            const clean = raw != null && raw !== '' ? esc(String(raw)).replace(/&lt;br\s*\/?&gt;/gi, '<br>') : '—';
+            return '<td>' + clean + '</td>';
+          }).join('')
+          + '<td>' + (pc || '—') + '</td>'
+          + '<td>' + esc(p.userNotes || '—') + '</td>'
           + '<td>' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Source ↗</a>' : '—') + '</td></tr>';
       }).join('')
       + '</tbody></table></div></div>';
+  }
+
+  function bindSpecSorting() {
+    document.querySelectorAll('th.sortable[data-sort]').forEach(el => {
+      el.addEventListener('click', () => {
+        const key = el.getAttribute('data-sort');
+        const def = el.getAttribute('data-def') || 'asc';
+        if (specSort.key === key) {
+          specSort.dir = specSort.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          specSort.key = key;
+          specSort.dir = def;
+        }
+        render();
+      });
+    });
   }
 
   const filterState = { q: '', stock: 'all', maxPrice: '', maxDist: '', sort: 'price_asc' };
@@ -375,6 +493,7 @@
       body = renderVendorsTab();
     }
     app.innerHTML = renderHeader() + body;
+    if (activeTab === 'overview' || activeTab === 'specs') bindSpecSorting();
     if (activeTab === 'listings') bindListingsFilters();
   }
 

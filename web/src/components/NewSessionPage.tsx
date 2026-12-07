@@ -43,7 +43,7 @@ const MODES: { mode: Mode; title: string; text: string; submit: string }[] = [
   {
     mode: 'product_hunt',
     title: 'Product Hunt',
-    text: 'Multi-turn product research for local physical goods (trailers, cars, RVs) and online marketplaces (Amazon, Newegg, eBay, AliExpress, Alibaba). Compares specs, dealers, pricing, and stock with .ods export and shareable HTML.',
+    text: 'Two-stage multi-turn product research: first discover and narrow options with reviews, specs, and an interactive shortlist table; then hunt dealers, online marketplaces, pricing, and stock for your shortlist.',
     submit: 'Start product hunt',
   },
 ];
@@ -140,6 +140,7 @@ export default function NewSessionPage() {
       for (const key of ['strongModel', 'fastModel', 'search']) if (options[key]) sent[key] = options[key];
       if (mode === 'product_hunt') {
         sent.domainMode = options.domainMode || 'auto';
+        sent.startStage = options.startStage || 'auto';
       } else {
         sent.outputStyle = outputStyle;
       }
@@ -220,21 +221,37 @@ export default function NewSessionPage() {
                 />
               ))}
               {mode === 'product_hunt' ? (
-                <FormControl size="small">
-                  <InputLabel id="domain-mode-label">Product domain</InputLabel>
-                  <Select
-                    labelId="domain-mode-label"
-                    label="Product domain"
-                    value={options.domainMode || 'auto'}
-                    onChange={(e) => setOptions({ ...options, domainMode: e.target.value })}
-                  >
-                    <MenuItem value="auto">Auto-detect from prompt</MenuItem>
-                    <MenuItem value="local_physical">Local / physical goods (dealers, radius)</MenuItem>
-                    <MenuItem value="ecommerce">Online e-commerce (Amazon, Newegg, eBay, AliExpress, Alibaba)</MenuItem>
-                    <MenuItem value="hybrid">Hybrid (local dealers + online marketplaces)</MenuItem>
-                  </Select>
-                  <FormHelperText>Shapes dealer geo-filtering vs. landed shipping &amp; MOQ extraction</FormHelperText>
-                </FormControl>
+                <>
+                  <FormControl size="small">
+                    <InputLabel id="domain-mode-label">Product domain</InputLabel>
+                    <Select
+                      labelId="domain-mode-label"
+                      label="Product domain"
+                      value={options.domainMode || 'auto'}
+                      onChange={(e) => setOptions({ ...options, domainMode: e.target.value })}
+                    >
+                      <MenuItem value="auto">Auto-detect from prompt</MenuItem>
+                      <MenuItem value="local_physical">Local / physical goods (dealers, radius)</MenuItem>
+                      <MenuItem value="ecommerce">Online e-commerce (Amazon, Newegg, eBay, AliExpress, Alibaba)</MenuItem>
+                      <MenuItem value="hybrid">Hybrid (local dealers + online marketplaces)</MenuItem>
+                    </Select>
+                    <FormHelperText>Shapes dealer geo-filtering vs. landed shipping &amp; MOQ extraction</FormHelperText>
+                  </FormControl>
+                  <FormControl size="small">
+                    <InputLabel id="start-stage-label">Starting stage</InputLabel>
+                    <Select
+                      labelId="start-stage-label"
+                      label="Starting stage"
+                      value={options.startStage || 'auto'}
+                      onChange={(e) => setOptions({ ...options, startStage: e.target.value })}
+                    >
+                      <MenuItem value="auto">Auto (discover first unless exact SKUs given)</MenuItem>
+                      <MenuItem value="discover">Stage 1: Discover &amp; narrow options first</MenuItem>
+                      <MenuItem value="source">Stage 2: Hunt purchase options right away</MenuItem>
+                    </Select>
+                    <FormHelperText>Start with reviews &amp; specs to build a shortlist, or jump straight to pricing</FormHelperText>
+                  </FormControl>
+                </>
               ) : (
                 FIELDS[mode].length % 2 === 1 && <Box sx={{ display: { xs: 'none', sm: 'block' } }} />
               )}

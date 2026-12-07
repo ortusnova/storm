@@ -1,9 +1,11 @@
-"""Pydantic domain schemas for Product Hunt planning, extraction, and follow-up routing."""
+"""Pydantic domain schemas for two-stage Product Hunt planning, extraction, shortlist mutations, and sourcing."""
 
 from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 DomainMode = Literal["local_physical", "ecommerce", "hybrid"]
+HuntStage = Literal["discover", "source"]
+ProductStatus = Literal["candidate", "shortlisted", "eliminated"]
 PriceType = Literal["fixed", "msrp", "call_for_price", "auction", "quote_range"]
 StockStatus = Literal["in_stock", "low_stock", "on_order", "in_transit", "out_of_stock", "unknown"]
 ConditionType = Literal["new", "used", "refurbished", "open_box", "unknown"]
@@ -11,12 +13,14 @@ VendorType = Literal["manufacturer", "local_dealer", "online_retailer", "marketp
 
 
 class SearchPlan(BaseModel):
+    initial_stage: HuntStage = "discover"
     domain_mode: DomainMode = "hybrid"
     category: str = ""
     constraints: Dict[str, Any] = Field(default_factory=dict)
     spec_columns: List[str] = Field(default_factory=list)
     geo_anchor: Optional[str] = None
     radius_miles: Optional[float] = None
+    review_queries: List[str] = Field(default_factory=list)
     manufacturer_queries: List[str] = Field(default_factory=list)
     listing_queries: List[str] = Field(default_factory=list)
     target_marketplaces: List[str] = Field(default_factory=list)
@@ -44,6 +48,8 @@ class ExtractedProduct(BaseModel):
     msrp: Optional[float] = None
     currency: str = "USD"
     specs: Dict[str, Any] = Field(default_factory=dict)
+    pros: List[str] = Field(default_factory=list)
+    cons: List[str] = Field(default_factory=list)
     summary: Optional[str] = None
     source_url: Optional[str] = None
 
@@ -74,11 +80,46 @@ class PageExtraction(BaseModel):
 
 
 class FollowUpPlan(BaseModel):
-    action: Literal["answer_from_data", "expand_search"] = "answer_from_data"
+    action: Literal[
+        "compare_and_advise",
+        "discover_more",
+        "source_shortlist",
+        "expand_sourcing",
+        "answer_from_data",
+        "expand_search",
+    ] = "compare_and_advise"
     reasoning: str = ""
     updated_constraints: Dict[str, Any] = Field(default_factory=dict)
     new_spec_columns: List[str] = Field(default_factory=list)
     new_geo_anchor: Optional[str] = None
     new_radius_miles: Optional[float] = None
+    shortlist_ids: List[int] = Field(default_factory=list)
+    eliminate_ids: List[int] = Field(default_factory=list)
+    restore_ids: List[int] = Field(default_factory=list)
+    target_product_ids: List[int] = Field(default_factory=list)
+    review_queries: List[str] = Field(default_factory=list)
     manufacturer_queries: List[str] = Field(default_factory=list)
     listing_queries: List[str] = Field(default_factory=list)
+
+
+class ProductSourcingPlan(BaseModel):
+    queries_by_product: Dict[str, List[str]] = Field(default_factory=dict)
+    extra_queries: List[str] = Field(default_factory=list)
+
+
+class ProductEnrichment(BaseModel):
+    """Focused extraction of missing specs/benchmarks/price/pros/cons for ONE specific target product."""
+
+    msrp: Optional[float] = None
+    currency: str = "USD"
+    model_number: Optional[str] = None
+    mpn: Optional[str] = None
+    upc_ean: Optional[str] = None
+    specs: Dict[str, Any] = Field(default_factory=dict)
+    pros: List[str] = Field(default_factory=list)
+    cons: List[str] = Field(default_factory=list)
+    summary: Optional[str] = None
+
+
+class EnrichQueryPlan(BaseModel):
+    queries_by_product: Dict[str, List[str]] = Field(default_factory=dict)

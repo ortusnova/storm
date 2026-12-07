@@ -47,6 +47,23 @@ class Autoplay(BaseModel):
     turns: int = 3
 
 
+class ProductPatch(BaseModel):
+    status: Optional[str] = None
+    userNotes: Optional[str] = None
+
+
+class SourceRequest(BaseModel):
+    productIds: Optional[list[int]] = None
+    refresh: bool = False
+    geoAnchor: Optional[str] = None
+    radiusMiles: Optional[float] = None
+
+
+class EnrichRequest(BaseModel):
+    productIds: Optional[list[int]] = None
+    targetCoverage: float = 0.80
+
+
 def session_calls(session) -> list:
     """The session's model calls, newest first: what was asked and what came back."""
     from sqlalchemy import select
@@ -178,7 +195,7 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
             "search": search.default_search(),
             "costorm": {"experts": 3, "resultsPerQuery": 6},
             "storm": {"perspectives": 3, "questions": 3, "resultsPerQuery": 3},
-            "product_hunt": {"resultsPerQuery": 5, "domainMode": "auto"},
+            "product_hunt": {"resultsPerQuery": 5, "domainMode": "auto", "startStage": "auto"},
         }
 
     # -- sessions ---------------------------------------------------------
@@ -212,6 +229,43 @@ def create_app(settings: Optional[Settings] = None, manager_factory=None) -> Fas
     @app.post("/api/sessions/{sid}/messages", status_code=202)
     async def message(request: Request, sid: str, body: Message):
         return session_of(request, sid, modes=("costorm", "product_hunt")).start_message(body.text)
+
+    @app.patch("/api/sessions/{sid}/products/{pid}")
+    async def patch_product(request: Request, sid: str, pid: int, body: ProductPatch):
+        from .product_hunt.store_ops import _UNSET
+
+        session = session_of(request, sid, "product_hunt")
+        kwargs = {}
+        if "status" in body.model_fields_set:
+            kwargs["status"] = body.status
+        if "userNotes" in body.model_fields_set:
+            kwargs["user_notes"] = body.userNotes
+        if not kwargs:
+            raise Invalid("Nothing to update; provide status and/or userNotes.")
+        return await asyncio.to_thread(
+            session.update_product,
+            pid,
+            status=kwargs.get("status", _UNSET),
+            user_notes=kwargs.get("user_notes", _UNSET),
+        )
+
+    @app.post("/api/sessions/{sid}/source", status_code=202)
+    async def source_shortlist(request: Request, sid: str, body: Optional[SourceRequest] = None):
+        req = body or SourceRequest()
+        return session_of(request, sid, "product_hunt").start_source(
+            product_ids=req.productIds,
+            refresh=req.refresh,
+            geo_anchor=req.geoAnchor,
+            radius_miles=req.radiusMiles,
+        )
+
+    @app.post("/api/sessions/{sid}/enrich", status_code=202)
+    async def enrich_specs(request: Request, sid: str, body: Optional[EnrichRequest] = None):
+        req = body or EnrichRequest()
+        return session_of(request, sid, "product_hunt").start_enrich(
+            product_ids=req.productIds,
+            target_coverage=req.targetCoverage,
+        )
 
     @app.post("/api/sessions/{sid}/autoplay", status_code=202)
     async def autoplay(request: Request, sid: str, body: Autoplay):

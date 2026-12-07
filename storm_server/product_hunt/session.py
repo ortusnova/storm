@@ -1,6 +1,6 @@
-"""A Product Hunt session: multi-turn dual-domain product research with .ods & HTML/Cloudflare exports."""
+"""A Product Hunt session: two-stage discovery & sourcing research with .ods & HTML/Cloudflare exports."""
 
-from typing import Optional
+from typing import List, Optional
 
 from .. import providers, publish as sharing, search
 from ..search import SearchProblem
@@ -8,8 +8,8 @@ from ..session import Invalid, Session
 from ..store import read
 from .export_html import render_product_html, suggest_title
 from .export_ods import render_ods
-from .pipeline import run_followup_turn, run_initial_hunt
-from .store_ops import hunt_snapshot, latest_report_document
+from .pipeline import run_enrich_specs, run_followup_turn, run_initial_hunt, run_source_shortlist
+from .store_ops import _UNSET, hunt_snapshot, latest_report_document, serialize_product, update_product as db_update_product
 
 
 class _HuntSearchAdapter:
@@ -41,6 +41,21 @@ class ProductHuntSession(Session):
         )
         return strong_lm, fast_lm
 
+    def _publish_data(self, snap: Optional[dict] = None):
+        snap = snap or self.snapshot()
+        for turn in snap.get("turns") or []:
+            self.publish("turn", turn)
+        self.publish(
+            "hunt.data",
+            {
+                "spec": snap.get("spec"),
+                "products": snap.get("products") or [],
+                "vendors": snap.get("vendors") or [],
+                "listings": snap.get("listings") or [],
+                "report": snap.get("report"),
+            },
+        )
+
     def _publish_state(self, previous_turns: int):
         snap = self.snapshot()
         if snap.get("sources"):
@@ -69,6 +84,7 @@ class ProductHuntSession(Session):
             session_id=self.id,
             topic=self.topic,
             domain_mode_override=self.option("domainMode", "auto"),
+            start_stage_override=self.option("startStage", "auto"),
             strong_lm=strong_lm,
             fast_lm=fast_lm,
             provider=provider,
@@ -78,6 +94,7 @@ class ProductHuntSession(Session):
             progress=self.progress,
             warn=self.warn,
             check_stop=self.check_stop,
+            on_update=self._publish_data,
         )
         self._publish_state(before)
         return "idle"
@@ -100,9 +117,84 @@ class ProductHuntSession(Session):
             progress=self.progress,
             warn=self.warn,
             check_stop=self.check_stop,
+            on_update=self._publish_data,
         )
         self._publish_state(before)
         return "idle"
+
+    def _run_source(
+        self,
+        product_ids: Optional[List[int]],
+        refresh: bool,
+        geo_anchor: Optional[str],
+        radius_miles: Optional[float],
+    ) -> str:
+        strong_lm, fast_lm = self._build_lms()
+        provider = search.search_provider(self.option("search"))
+        with self.database.read() as db:
+            before = read.turn_count(db, self.id)
+        run_source_shortlist(
+            database=self.database,
+            session_id=self.id,
+            product_ids=product_ids,
+            refresh=refresh,
+            geo_anchor_override=geo_anchor,
+            radius_miles_override=radius_miles,
+            strong_lm=strong_lm,
+            fast_lm=fast_lm,
+            provider=provider,
+            results_per_query=int(self.option("resultsPerQuery", 5)),
+            job_id=self.job["id"] if self.job else None,
+            problem=self.rm.problem,
+            progress=self.progress,
+            warn=self.warn,
+            check_stop=self.check_stop,
+            on_update=self._publish_data,
+        )
+        self._publish_state(before)
+        return "idle"
+
+    def _run_enrich(
+        self,
+        product_ids: Optional[List[int]],
+        target_coverage: float,
+    ) -> str:
+        strong_lm, fast_lm = self._build_lms()
+        provider = search.search_provider(self.option("search"))
+        with self.database.read() as db:
+            before = read.turn_count(db, self.id)
+        run_enrich_specs(
+            database=self.database,
+            session_id=self.id,
+            product_ids=product_ids,
+            target_coverage=target_coverage,
+            strong_lm=strong_lm,
+            fast_lm=fast_lm,
+            provider=provider,
+            results_per_query=int(self.option("resultsPerQuery", 5)),
+            job_id=self.job["id"] if self.job else None,
+            problem=self.rm.problem,
+            progress=self.progress,
+            warn=self.warn,
+            check_stop=self.check_stop,
+            on_update=self._publish_data,
+        )
+        self._publish_state(before)
+        return "idle"
+
+    # -- shortlist mutations ----------------------------------------------
+
+    def update_product(self, product_id: int, *, status: object = _UNSET, user_notes: object = _UNSET) -> dict:
+        try:
+            with self.database.write() as db:
+                row = db_update_product(db, self.id, product_id, status=status, user_notes=user_notes)
+                if row is None:
+                    raise Invalid(f"No product {product_id} in this session.")
+                serialized = serialize_product(row)
+        except ValueError as e:
+            raise Invalid(str(e)) from e
+        self._publish_data()
+        return serialized
 
     # -- jobs -------------------------------------------------------------
 
@@ -121,6 +213,50 @@ class ProductHuntSession(Session):
         if not self.has_turns():
             raise Invalid("Wait for the initial hunt to finish (or resume it) before sending follow-up messages.")
         return self.start("followup", lambda: self._run_followup(text), stoppable=True)
+
+    def start_source(
+        self,
+        *,
+        product_ids: Optional[List[int]] = None,
+        refresh: bool = False,
+        geo_anchor: Optional[str] = None,
+        radius_miles: Optional[float] = None,
+    ) -> dict:
+        if not self.has_turns():
+            raise Invalid("Wait for the initial hunt to finish before hunting purchase options.")
+        snap = self.snapshot()
+        products = snap.get("products") or []
+        if product_ids:
+            valid = {p["id"] for p in products}
+            if not any(pid in valid for pid in product_ids):
+                raise Invalid("None of the selected products exist in this session.")
+        elif not any(p.get("status") == "shortlisted" for p in products):
+            raise Invalid("Shortlist at least one product in the Choices table before hunting purchase options.")
+        return self.start(
+            "source",
+            lambda: self._run_source(product_ids, refresh, geo_anchor, radius_miles),
+            stoppable=True,
+        )
+
+    def start_enrich(
+        self,
+        *,
+        product_ids: Optional[List[int]] = None,
+        target_coverage: float = 0.80,
+    ) -> dict:
+        if not self.has_turns():
+            raise Invalid("Wait for the initial hunt to finish before filling missing specs.")
+        snap = self.snapshot()
+        if not (snap.get("products") or []):
+            raise Invalid("No products in this session to fill specs for yet.")
+        if not ((snap.get("spec") or {}).get("specColumns") or []):
+            raise Invalid("No spec columns defined for this session.")
+        clamped = max(0.2, min(1.0, float(target_coverage)))
+        return self.start(
+            "enrich",
+            lambda: self._run_enrich(product_ids, clamped),
+            stoppable=True,
+        )
 
     def outcome_when_stopped(self) -> str:
         return "idle" if self.has_turns() else "interrupted"
