@@ -47,8 +47,8 @@ from .providers import CredentialError
 from .search import WebSearchRM, search_provider
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_STRONG = "claude-sonnet-5-5"
-DEFAULT_FAST = "claude-haiku-5-5"
+DEFAULT_STRONG = "agy-acp/gemini-4-neon-high"
+DEFAULT_FAST = "agy-acp/gemini-4-hydrogen-medium"
 DEFAULT_EMBEDDER = "BAAI/bge-small-en-v1.5"
 
 logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
@@ -138,7 +138,7 @@ def auth_status() -> dict:
     if token is not None:
         status["tokenMinutesLeft"] = round((token.expires - datetime.now().timestamp()) / 60)
     try:
-        status["using"] = providers.resolve(DEFAULT_STRONG)[0].label
+        status["using"] = providers.resolve("claude-sonnet-5-5")[0].label
     except CredentialError as e:
         status["using"] = None
         status["problem"] = str(e)

@@ -209,6 +209,8 @@ class AcpProvider(Provider):
 class AgyAcpProvider(AcpProvider):
     """Antigravity CLI over ACP (`agy acp`)."""
 
+    fallback_models = ("gemini-4-neon-high", "gemini-4-hydrogen-medium", "default")
+
     def __init__(self):
         cmd = shlex.split(os.getenv("STORM_AGY_ACP_CMD", "agy acp"))
         super().__init__(

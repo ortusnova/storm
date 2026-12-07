@@ -45,7 +45,8 @@ def test_provider_endpoints(client):
     assert not listed["openai"]["available"] and listed["openai"]["models"] == []
     assert "OPENAI_API_KEY" in listed["openai"]["setup"]
     config = client.get("/api/config").json()
-    assert config["strongModel"] == "anthropic-subscription/claude-sonnet-5-5"
+    assert config["strongModel"] == "agy-acp/gemini-4-neon-high"
+    assert config["fastModel"] == "agy-acp/gemini-4-hydrogen-medium"
     health = client.get("/api/health").json()
     assert {"anthropic-subscription", "anthropic-api", "openai", "agy-acp"}.issubset({p["id"] for p in health["providers"]})
 
@@ -55,7 +56,7 @@ def test_sessions_record_the_provider_and_refuse_unusable_models(client):
     sid = r.json()["id"]
     wait_idle(client, sid)
     stored = client.app.state.manager.get(sid).settings
-    assert stored["strongModel"] == "anthropic-subscription/claude-sonnet-5-5"
+    assert stored["strongModel"] == "agy-acp/gemini-4-neon-high"
     assert stored["fastModel"] == "anthropic-subscription/claude-haiku-5-5"
     r = client.post("/api/sessions", json={"mode": "storm", "topic": "t", "options": {"strongModel": "openai/gpt-5"}})
     assert r.status_code == 400 and "OpenAI API is not set up" in r.json()["detail"]

@@ -44,17 +44,26 @@ def fake_engines(monkeypatch):
     from storm_server import search
 
     search.SEARCH_BY_ID["searxng"]._health = (0.0, False)
-    # Providers as on a machine signed in to Claude, without an API key or network.
+    # Providers as on a machine with Antigravity ACP and Claude subscription, without API keys or network.
     monkeypatch.setattr(providers.AnthropicSubscription, "available", lambda self: True)
     monkeypatch.setattr(providers.AnthropicApiKey, "available", lambda self: False)
     monkeypatch.setattr(providers.OpenAIApiKey, "available", lambda self: False)
-    monkeypatch.setattr(providers.AgyAcpProvider, "available", lambda self: False)
+    monkeypatch.setattr(providers.AgyAcpProvider, "available", lambda self: True)
     monkeypatch.setattr(
         providers.AnthropicSubscription,
         "fetch_models",
         lambda self: [{"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5"}, {"id": "claude-haiku-5-5", "name": "Claude Haiku 5.5"}],
     )
+    monkeypatch.setattr(
+        providers.AgyAcpProvider,
+        "fetch_models",
+        lambda self: [
+            {"id": "gemini-4-neon-high", "name": "Gemini 4 Neon (High)"},
+            {"id": "gemini-4-hydrogen-medium", "name": "Gemini 4 Hydrogen (Medium)"},
+        ],
+    )
     monkeypatch.setattr(providers.AnthropicSubscription, "make_lm", lambda self, model, max_tokens: fakes.FakeVisualLM(options))
+    monkeypatch.setattr(providers.AgyAcpProvider, "make_lm", lambda self, model, max_tokens: fakes.FakeVisualLM(options))
     for p in providers.PROVIDERS:
         p._cache = None
     monkeypatch.setattr(CoStormSession, "_ensure_runner", ensure_runner)

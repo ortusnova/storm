@@ -354,7 +354,7 @@ def test_product_hunt_physical_multiturn_exports_and_publish(client, monkeypatch
     fake_search = FakeHuntSearch("trailer")
     fake_lm = FakeHuntLM("trailer")
 
-    monkeypatch.setattr(providers.AnthropicSubscription, "make_lm", lambda self, model, max_tokens: fake_lm)
+    monkeypatch.setattr(providers.AgyAcpProvider, "make_lm", lambda self, model, max_tokens: fake_lm)
     monkeypatch.setattr(search, "search_provider", lambda _id=None: fake_search)
     # Disable live Nominatim / direct HTTP sniffing in unit tests; state centroids still resolve CO/WY/FL.
     import storm_server.product_hunt.pipeline as ph_pipe
@@ -452,7 +452,7 @@ def test_product_hunt_ecommerce_landed_cost_and_moq(client, monkeypatch):
     fake_search = FakeHuntSearch("ecommerce")
     fake_lm = FakeHuntLM("ecommerce")
 
-    monkeypatch.setattr(providers.AnthropicSubscription, "make_lm", lambda self, model, max_tokens: fake_lm)
+    monkeypatch.setattr(providers.AgyAcpProvider, "make_lm", lambda self, model, max_tokens: fake_lm)
     monkeypatch.setattr(search, "search_provider", lambda _id=None: fake_search)
     import storm_server.product_hunt.pipeline as ph_pipe
 

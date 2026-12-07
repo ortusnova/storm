@@ -251,7 +251,7 @@ def test_an_article_in_the_visual_style_is_drawn_after_it_is_written(client, fak
     assert summary["blocks"][0]["data"]["takeaways"][0] == {"text": "Bold point", "cites": [1]}
     assert history["blocks"][0]["format"] == "bullets"
     assert history["blocks"][0]["original"].startswith("It began [2]")
-    assert drawn["model"] == "anthropic-subscription/claude-sonnet-5-5"
+    assert drawn["model"] == "agy-acp/gemini-4-neon-high"
     # the prompts were made from the polished article, one call per section
     assert len(fake_engines["options"]["visual_prompts"]) == 2
     with client.app.state.manager.database.read() as db:
